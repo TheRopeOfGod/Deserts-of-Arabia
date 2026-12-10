@@ -13,6 +13,7 @@ import { ReplayDriver } from './simulation/replayDriver';
 import { REPLAYS, replayById } from './simulation/replays';
 import { YardScene, textSprite } from './ui/scene';
 import { Mannequin } from './ui/mannequin';
+import { SamiAvatar } from './ui/samiAvatar';
 import './ui/style.css';
 
 const params = new URLSearchParams(location.search);
@@ -21,7 +22,9 @@ const FPS_CAP = Number(params.get('fps') ?? 0);
 let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
 let overlayOn = params.get('overlay') !== '0';
 let collisionOn = params.get('collision') !== '0';
-let body: 'mannequin' | 'capsule' = params.get('body') === 'capsule' ? 'capsule' : 'mannequin';
+type Body = 'sami' | 'mannequin' | 'capsule';
+const BODIES: Body[] = ['sami', 'mannequin', 'capsule'];
+let body: Body = (BODIES as string[]).includes(params.get('body') ?? '') ? (params.get('body') as Body) : 'sami';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -36,6 +39,9 @@ async function boot() {
   mtag.scale.multiplyScalar(0.27);
   const mannequin = new Mannequin(mtag);
   ys.scene.add(mannequin.group);
+  const sami = new SamiAvatar();
+  sami.onError = (e) => console.error('Sami model failed to load', e);
+  ys.scene.add(sami.group);
   const prevInterp = new THREE.Vector3();
   const canvas = $('#view') as unknown as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: CAPTURE });
@@ -141,7 +147,7 @@ async function boot() {
       e.preventDefault();
       overlayOn = !overlayOn;
     }
-    if (e.code === 'KeyM') body = body === 'mannequin' ? 'capsule' : 'mannequin';
+    if (e.code === 'KeyM') body = BODIES[(BODIES.indexOf(body) + 1) % BODIES.length];
     if (e.code === 'Digit1') view = 'follow';
     if (e.code === 'Digit2') view = 'side';
     if (e.code === 'KeyR' && !driver) sim.teleport(SPAWN.pos, SPAWN.yaw);
@@ -176,12 +182,21 @@ async function boot() {
     ys.player.rotation.y = yaw;
     // Body display: mannequin (capsule shown as wireframe ghost when the collision overlay is on) or capsule.
     const showMannequin = body === 'mannequin';
+    const showSami = body === 'sami' && sami.ready;
     mannequin.group.visible = showMannequin;
-    ys.player.visible = !showMannequin || collisionOn;
-    (ys.capsuleStand.material as THREE.MeshStandardMaterial).opacity = showMannequin ? 0.18 : 0.9;
-    (ys.capsuleStand.material as THREE.MeshStandardMaterial).depthWrite = !showMannequin;
-    ys.player.getObjectByName('tag')!.visible = !showMannequin;
+    sami.group.visible = showSami;
+    const ghost = showMannequin || showSami;
+    ys.player.visible = !ghost || collisionOn;
+    (ys.capsuleStand.material as THREE.MeshStandardMaterial).opacity = ghost ? 0.18 : 0.9;
+    (ys.capsuleStand.material as THREE.MeshStandardMaterial).depthWrite = !ghost;
+    (ys.capsuleCrouch.material as THREE.MeshStandardMaterial).opacity = ghost ? 0.18 : 0.9;
+    ys.player.getObjectByName('tag')!.visible = !ghost;
     if (m.t && showMannequin) mannequin.update(interp, yaw, m.t, Math.hypot(interp.x - prevInterp.x, interp.z - prevInterp.z));
+    if (m.t && body === 'sami') {
+      sami.group.position.copy(interp);
+      sami.group.rotation.y = yaw;
+      sami.update(frameDt, m.t, yaw, lastIntent.precision);
+    }
     prevInterp.copy(interp);
     if (m.t?.action === 'drop') input.crouchOn = false; // C used to let go should not leave a toggled crouch
     ys.capsuleStand.visible = !m.crouched;
@@ -265,8 +280,8 @@ async function boot() {
       `ledge query: ${ledge ? (ledge.ok ? `<span class="ok">eligible ${ledge.anchorId} @ ${fmt(ledge.heightAboveSole)} m</span>` : ledge.reason) : '—'}`,
       `traversal: ${t.action ? `<b>${t.action}</b>${t.anchorId ? ' @ ' + t.anchorId : ''} ${t.actionT ? fmt(t.actionT * 100, 0) + '%' : ''}` : '—'} · <span class="warn">provisional paths (no authored curves)</span> · last: ${sim.traversal.lastEvent || '—'}`,
       `hint: ${hint(t)}`,
-      `clip / phase: <span class="warn">${body === 'mannequin' ? `procedural diagnostic gait, phase ${fmt((mannequin.phase / (2 * Math.PI)) * 100, 0)}%` : 'none'} — no authorised rig or clips (A1 gate open)</span>`,
-      `planted-foot drift: ${body === 'mannequin' ? fmt(mannequin.footDrift, 3) + ' m (procedural mannequin, not M01 evidence)' : 'n/a'}`,
+      `clip / phase: ${body === 'sami' ? (sami.ready ? `<b>${sami.current}</b> × ${fmt(sami.rate)} <span class="warn">(CMU mocap retarget, review)</span>` : 'loading Sami…') : body === 'mannequin' ? `<span class="warn">procedural diagnostic gait, phase ${fmt((mannequin.phase / (2 * Math.PI)) * 100, 0)}%</span>` : '—'}`,
+      `planted-foot drift: ${body === 'mannequin' ? fmt(mannequin.footDrift, 3) + ' m (procedural mannequin)' : 'measured offline per clip (clips.json)'}`,
       `jumps ${t.jumps} · view ${view} · body ${body} (M) · collision overlay ${collisionOn ? 'on' : 'off'}`,
     ];
     $('#stats').innerHTML = lines.join('<br>');
@@ -297,7 +312,8 @@ async function boot() {
     setView: (v: 'follow' | 'side') => (view = v),
     setCollision: (on: boolean) => (collisionOn = on),
     setOverlay: (on: boolean) => (overlayOn = on),
-    setBody: (b: 'mannequin' | 'capsule') => (body = b),
+    setBody: (b: Body) => (body = b),
+    sami: () => ({ ready: sami.ready, clip: sami.current, rate: sami.rate, clips: sami.clipNames }),
     telemetry: () => ({ ...sim.motor.t, paused: sim.paused, replay: driver ? { id: driver.replay.id, t: driver.t, duration: driver.duration } : null }),
     suspend: (r: string) => sim.suspend(r),
     resume: () => sim.resume(),

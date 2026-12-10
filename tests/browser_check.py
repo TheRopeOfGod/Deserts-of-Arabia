@@ -59,6 +59,9 @@ def main():
             pg.wait_for_timeout(1500)
             t1 = pg.evaluate("__doa.telemetry().tick")
             rec(f"nested base path {attempt}: app boots and ticks", t1 > t0 and not failed, f"ticks {t0}→{t1}; failed requests {failed}")
+        pg.wait_for_function("__doa.sami().ready", timeout=120000)
+        sm = pg.evaluate("__doa.sami()")
+        rec("Sami loads in the yard with all 24 game clips", len(sm["clips"]) == 24 and not errors, {"clips": len(sm["clips"]), "playing": sm["clip"]})
         info = pg.evaluate("__doa.renderInfo()")
         out["webgl"] = info
         rec("no console errors after load/reload", not errors, errors[:5])

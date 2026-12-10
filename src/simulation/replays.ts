@@ -230,4 +230,45 @@ REPLAYS.push({
   });
 }
 
+// Sami (accepted model, CMU-retargeted clips) — one tour of the moves.
+{
+  const c25 = E + deg(25), c35 = E + deg(35), c45 = E + deg(45);
+  REPLAYS.push({
+    id: 'sami_showcase',
+    title: 'Sami: jog, crouch, jump, roof hang/pull-up, free climb, ladder, vault',
+    start: { pos: [-1, 0, 0], yaw: E },
+    camYaw: c25,
+    camPitch: 0.24,
+    segs: [
+      { dur: 3.0, move: toward(E, c25), gait: 'jog', note: 'jog' },
+      idle(0.7, { note: 'idle' }),
+      { dur: 0.1, teleport: { pos: [1.2, 0, TUNNEL.z], yaw: E }, camYaw: E + deg(30) },
+      { dur: 0.3, crouch: true, note: 'crouch' },
+      { dur: 2.6, move: toward(E, E + deg(30)), gait: 'walk', crouch: true },
+      { dur: 2.9, move: toward(E, E + deg(30)), gait: 'walk' },
+      { dur: 0.1, teleport: { pos: [-4, 0, -2], yaw: E }, camYaw: c35 },
+      { dur: 0.7, move: toward(E, c35), gait: 'jog', note: 'jump' },
+      { dur: 0.05, move: toward(E, c35), gait: 'jog', jump: true },
+      { dur: 0.9, move: toward(E, c35), gait: 'jog' },
+      idle(0.6),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.roof.z], yaw: E }, camYaw: c35 },
+      { dur: 0.75, move: toward(E, c35), gait: 'walk', note: 'jump, catch, hang' },
+      { dur: 0.05, move: toward(E, c35), gait: 'walk', jump: true },
+      idle(1.3),
+      { dur: 0.05, jump: true, note: 'pull up' },
+      idle(1.4),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 3, 0, LIPS.over.z - 0.4], yaw: E }, camYaw: c45 },
+      { dur: 1.6, move: toward(E, c45), gait: 'sprint', note: 'Shift+W: free climb 3.40 m' },
+      { dur: 2.2, move: [0, 1], gait: 'sprint' },
+      idle(0.7),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 3, 0, -12], yaw: E }, camYaw: c45 },
+      { dur: 4.0, move: toward(E, c45), gait: 'sprint', note: 'Shift+W: ladder' },
+      idle(0.6),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 4.6, 0, -8], yaw: E }, camYaw: E + deg(60) },
+      { dur: 1.7, move: toward(E, E + deg(60)), gait: 'sprint', note: 'Shift+W: vault' },
+      idle(1.0),
+    ],
+  });
+}
+
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

@@ -34,6 +34,9 @@ writeFileSync('evidence/licenses.md', [
   '| File | Manifest ID | SHA-256 | Use |', '|---|---|---|---|',
   ...assets.map(([f, id, use]) => `| ${f} | ${id} | \`${sha(f)}\` | ${use} |`), '',
   'Generated geometry (yard blocks, grid texture, diagnostic capsule, labels) is procedural code in this repository.', '',
+  '## Character and animation', '',
+  '- Sami (Traveller Wrap): delivered model; body base from MakeHuman community assets (CC0). Accepted by the owner on 2026-12-10.',
+  '- Animation clips: CMU Graphics Lab Motion Capture Database (BVH conversion by B. Hahne). Free for research and commercial use; the raw data may not be resold. Credit: "The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217." See production/02_Characters/Sami_Game/CREDITS.md.', '',
   'Also tested against the toolchain: Google Chrome (headless, system install) and Playwright for Python — used only for verification, not distributed.', '',
 ].join('\n'));
 const unknown = rows.filter((r) => r.license === 'UNKNOWN');

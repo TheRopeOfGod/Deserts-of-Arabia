@@ -64,3 +64,15 @@ Review scene: `npm run dev` → `http://localhost:5173/review.html`. It is a sep
 - **Outfit ACCEPTED by the owner as Sami's approved look.** It supersedes the turnaround for: the olive traveller's wrap with nape drape, slim trousers, the shorter near-black tunic, the one-piece mantle back, and the smaller satchel and waterskin. The turnaround stays the reference for face, beard, sidedness and proportions. Future reviews compare against `Sami_Traveller_Wrap/Wrap_Views.jpg` and `evidence/a1/stand_*.png`.
 - **Free climbing APPROVED** (Shift+W, `PATHS.freeClimb = true`). It replaces the brief's anchors-only climbing rule.
 - **Next:** a game-ready export (≤ 24k tris, ≤ 3 materials, sockets) with no design change, and CMU-mocap locomotion clips retargeted onto his skeleton.
+
+## Game export and clips (2026-12-10)
+
+- **`production/02_Characters/Sami_Game/Sami_game.glb`:** 23,808 triangles, 3 baked 2048² atlas materials, sockets `hand_R`, `hip_L`, `flask_R` and `saddle_seat`. **All `npm run check:rig` checks pass**, including all 24 phase-1 clip names. It renders nearly identically to the delivery (`evidence/a1/source_vs_game.png`).
+- **24 clips** are retargeted from CMU mocap, the same database the artist used for the review walk (`CREDITS.md`, `clips.json`). The retarget aligns bone directions between the CMU T-pose and Sami's A-pose, uses two-axis alignment for hands and feet, and keeps Sami's own spine curve.
+- **In the yard,** Sami is now the default body (M cycles Sami / mannequin / capsule). The motor chooses the clip and its rate from actual speed, direction, crouch, air state and traversal action.
+- **Known gaps, honestly stated:**
+  - CMU has no real hang, no high mantle and no fast ladder climb. `hang` is an arms-overhead stand, both mantles are step-up takes, and the ladder clips are a slow careful climb played up to 3.5× to match the game's climb speed.
+  - Hands are not IK-locked to ledges or rungs yet.
+  - Run speed in the capture is 3.3 m/s, so sprinting at 5.2 m/s plays it 1.6× fast.
+  - Foot-plant drift inside the game (M01 with IK) is not measured yet.
+  - Real-time frame rate on a target laptop is unverified.

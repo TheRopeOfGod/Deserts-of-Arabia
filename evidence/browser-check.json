@@ -1,16 +1,24 @@
 {
-  "base": "http://127.0.0.1:58799/studio/builds/deserts-of-arabia/a0/",
+  "base": "http://127.0.0.1:47283/studio/builds/deserts-of-arabia/a0/",
   "chrome": "158.0.8127.107",
   "checks": [
     {
       "name": "nested base path load: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 17\u219261; failed requests []"
+      "observed": "ticks 15\u219236; failed requests []"
     },
     {
       "name": "nested base path reload: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 13\u219257; failed requests []"
+      "observed": "ticks 9\u219242; failed requests []"
+    },
+    {
+      "name": "Sami loads in the yard with all 24 game clips",
+      "status": "PASS",
+      "observed": {
+        "clips": 24,
+        "playing": "jog_f"
+      }
     },
     {
       "name": "no console errors after load/reload",
@@ -65,8 +73,8 @@
   ],
   "webgl": {
     "frame": 17,
-    "calls": 124,
-    "triangles": 10040,
+    "calls": 95,
+    "triangles": 55168,
     "points": 0,
     "lines": 602,
     "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"

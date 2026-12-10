@@ -314,6 +314,7 @@ function frame(dt: number) {
     floorLabels.forEach((l) => (l.visible = on));
   },
   stats: () => ({ clip: state.clip, t: state.action?.time, duration: state.action?.getClip().duration, drift: state.drift, kneeBad: state.kneeBad, samples: state.samples, height: state.heightRest, root: boneMap.get('root')?.getWorldPosition(new THREE.Vector3()).toArray(), rootStart: state.rootStart.toArray(), draws: renderer.info.render.calls, tris: renderer.info.render.triangles }),
+  clips: () => state.clips.map((c) => c.name),
   setSkeleton: (on: boolean) => state.skel && (state.skel.visible = on),
 };
 if (!CAPTURE)

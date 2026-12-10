@@ -14,7 +14,29 @@ with sync_playwright() as p:
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
     pg.goto(base + "review.html?capture=1&model=" + os.environ.get("DOA_MODEL", "game"), wait_until="load")
     pg.wait_for_function("window.__review && window.__review.ready", timeout=180000)
-    if mode == "stills":
+    if mode == "allclips":
+        out, view, n = sys.argv[2], sys.argv[3], int(sys.argv[4])
+        os.makedirs(out, exist_ok=True)
+        pg.evaluate("__review.setHud(false)")
+        names = pg.evaluate("__review.clips()")
+        for c in names:
+            pg.evaluate(f"__review.setClip('{c}', true)"); pg.evaluate(f"__review.setView('{view}')")
+            dur = pg.evaluate("__review.stats().duration")
+            for k in range(n):
+                pg.evaluate(f"__review.step({dur/(n-1) if k else 0.0001})")
+                pg.screenshot(path=os.path.join(out, f"{c}_{k:02d}.png"), clip={"x": 300, "y": 0, "width": 680, "height": 720})
+        print(json.dumps(names))
+    elif mode == "clipframes":
+        out, clip, view, n = sys.argv[2], sys.argv[3], sys.argv[4], int(sys.argv[5])
+        os.makedirs(out, exist_ok=True)
+        pg.evaluate("__review.setHud(false)")
+        pg.evaluate(f"__review.setClip('{clip}', true)"); pg.evaluate(f"__review.setView('{view}')")
+        dur = pg.evaluate("__review.stats().duration")
+        for k in range(n):
+            pg.evaluate(f"__review.step({dur/n})")
+            pg.screenshot(path=os.path.join(out, f"{clip}_{view}_{k:02d}.png"))
+        print(json.dumps(pg.evaluate("__review.stats()")))
+    elif mode == "stills":
         out = sys.argv[2]; os.makedirs(out, exist_ok=True)
         pg.evaluate("__review.setHud(false)")
         pg.evaluate("__review.setClip('Relaxed_stand')")
