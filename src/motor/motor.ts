@@ -1,0 +1,378 @@
+import type RAPIER from '@dimforge/rapier3d-compat';
+import { ASSUMPTIONS, CAPSULE, DT, MOTOR, SPEED } from '../config/movement';
+import type { Intent } from '../input/intent';
+import type { Vec3 } from '../simulation/course';
+import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world';
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export type MotorState = 'ground' | 'air' | 'slide';
+
+export interface MotorTelemetry {
+  tick: number;
+  sole: Vec3;
+  yaw: number;
+  vel: Vec3;
+  actualSpeed: number; // horizontal, from corrected (resolved) travel
+  commandedSpeed: number;
+  state: MotorState;
+  grounded: boolean;
+  groundAngleDeg: number | null;
+  groundNormal: Vec3 | null;
+  groundOwner: string | null;
+  crouched: boolean;
+  standBlocked: boolean;
+  wadeDepth: number;
+  wading: boolean;
+  jumps: number;
+  jumpedThisTick: boolean;
+  landedThisTick: boolean;
+  landingSpeed: number;
+  ceilingHit: boolean;
+  collisions: string[];
+}
+
+/**
+ * Fixed-step kinematic capsule motor. The gameplay pose comes solely from here:
+ * it computes a desired displacement and Rapier returns the corrected translation.
+ * Body origin = sole point; the collider is offset upward so resizing keeps soles in place.
+ */
+export class Motor {
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  ctrl: RAPIER.KinematicCharacterController;
+
+  sole = { x: 0, y: 0, z: 0 };
+  prevSole = { x: 0, y: 0, z: 0 };
+  yaw = 0;
+  prevYaw = 0;
+  vx = 0;
+  vy = 0;
+  vz = 0;
+  crouched = false;
+  grounded = false;
+  stable = false;
+  coyote = 0;
+  jumpBuffer = 0;
+  jumpConsumed = false;
+  prevJumpHeld = false;
+  wading = false;
+  tick = 0;
+  jumps = 0;
+  t!: MotorTelemetry;
+
+  constructor(private y: YardWorld, start: Vec3, yaw: number) {
+    const R = y.R;
+    this.body = y.world.createRigidBody(R.RigidBodyDesc.kinematicPositionBased().setTranslation(...start));
+    this.collider = y.world.createCollider(
+      R.ColliderDesc.capsule(CAPSULE.halfSegment, CAPSULE.radius)
+        .setTranslation(0, CAPSULE.centerAboveSole, 0)
+        .setCollisionGroups(PLAYER_GROUPS),
+      this.body,
+    );
+    this.ctrl = y.world.createCharacterController(CAPSULE.skin);
+    this.ctrl.setUp({ x: 0, y: 1, z: 0 });
+    this.ctrl.setMaxSlopeClimbAngle(MOTOR.maxSlopeClimb);
+    this.ctrl.setMinSlopeSlideAngle(MOTOR.minSlopeSlide);
+    this.ctrl.enableAutostep(MOTOR.stepMaxHeight, ASSUMPTIONS.rapierStepMinWidth, false); // no autostep on dynamic props
+    this.ctrl.enableSnapToGround(ASSUMPTIONS.snapToGround);
+    this.ctrl.setApplyImpulsesToDynamicBodies(false);
+    this.ctrl.setSlideEnabled(true);
+    this.teleport(start, yaw);
+  }
+
+  teleport(p: Vec3, yaw: number) {
+    this.sole = { x: p[0], y: p[1] + CAPSULE.skin, z: p[2] }; // rest height is one skin offset above the floor
+    this.prevSole = { ...this.sole };
+    this.yaw = this.prevYaw = yaw;
+    this.vx = this.vy = this.vz = 0;
+    this.body.setTranslation(this.sole, true);
+    this.body.setNextKinematicTranslation(this.sole);
+    this.jumpBuffer = this.coyote = 0;
+    this.grounded = this.stable = false;
+    this.jumpConsumed = false;
+  }
+
+  /** Clear any velocity (used when input is cleared on blur/suspend). */
+  halt() {
+    this.vx = this.vz = 0;
+    this.jumpBuffer = 0;
+  }
+
+  private setCrouch(on: boolean) {
+    const R = this.y.R;
+    if (on) {
+      this.collider.setShape(new R.Capsule(CAPSULE.crouchHalfSegment, CAPSULE.radius));
+      this.collider.setTranslationWrtParent({ x: 0, y: CAPSULE.crouchCenterAboveSole, z: 0 });
+    } else {
+      this.collider.setShape(new R.Capsule(CAPSULE.halfSegment, CAPSULE.radius));
+      this.collider.setTranslationWrtParent({ x: 0, y: CAPSULE.centerAboveSole, z: 0 });
+    }
+    this.crouched = on;
+  }
+
+  /** Would the standing capsule fit at the current sole position? */
+  canStand(): boolean {
+    let blocked = false;
+    const R = this.y.R;
+    this.y.world.intersectionsWithShape(
+      { x: this.sole.x, y: this.sole.y + CAPSULE.centerAboveSole, z: this.sole.z },
+      { x: 0, y: 0, z: 0, w: 1 },
+      new R.Capsule(CAPSULE.halfSegment, CAPSULE.radius - 0.002),
+      () => {
+        blocked = true;
+        return false;
+      },
+      R.QueryFilterFlags.EXCLUDE_SENSORS,
+      QUERY_WORLD,
+      this.collider,
+    );
+    return !blocked;
+  }
+
+  private probeGround(): { dist: number; normal: Vec3; owner: string | null } | null {
+    const R = this.y.R;
+    const ray = new R.Ray({ x: this.sole.x, y: this.sole.y + 0.3, z: this.sole.z }, { x: 0, y: -1, z: 0 });
+    const hit = this.y.world.castRayAndGetNormal(ray, 0.3 + ASSUMPTIONS.snapToGround, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.collider);
+    if (!hit) return null;
+    return { dist: hit.timeOfImpact - 0.3, normal: [hit.normal.x, hit.normal.y, hit.normal.z], owner: this.y.owners.get(hit.collider.handle) ?? null };
+  }
+
+  private waterDepth(): number {
+    let d = 0;
+    for (const w of this.y.water) {
+      const s = this.sole;
+      if (s.x >= w.min[0] && s.x <= w.max[0] && s.z >= w.min[2] && s.z <= w.max[2] && s.y < w.max[1]) d = Math.max(d, w.max[1] - Math.max(s.y, w.min[1]));
+    }
+    return d;
+  }
+
+  step(it: Intent) {
+    this.tick++;
+    this.prevSole = { ...this.sole };
+    this.prevYaw = this.yaw;
+    const R = this.y.R;
+
+    // ── crouch resize (soles stay put; stand only if the target shape clears) ──
+    let standBlocked = false;
+    if (it.crouch && !this.crouched) this.setCrouch(true);
+    else if (!it.crouch && this.crouched) {
+      if (this.canStand()) this.setCrouch(false);
+      else standBlocked = true;
+    }
+
+    // ── jump edge, buffer, coyote ──
+    const jumpEdge = it.jump && !this.prevJumpHeld;
+    this.prevJumpHeld = it.jump;
+    if (jumpEdge) this.jumpBuffer = MOTOR.jumpBufferS;
+    else this.jumpBuffer = Math.max(0, this.jumpBuffer - DT);
+    if (!this.stable) this.coyote = Math.max(0, this.coyote - DT);
+
+    // ── desired planar velocity ──
+    const cy = it.camYaw;
+    const fx = Math.sin(cy),
+      fz = Math.cos(cy);
+    const rx = -fz,
+      rz = fx; // right = forward × up
+    let mx = it.moveX,
+      mz = it.moveZ;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 1) {
+      mx /= mag;
+      mz /= mag;
+    }
+    const inMag = Math.min(1, mag);
+    let gaitSpeed = it.gait === 'sprint' ? SPEED.sprint : it.gait === 'walk' ? SPEED.walk : SPEED.jog;
+    if (this.crouched) gaitSpeed = Math.min(gaitSpeed, ASSUMPTIONS.crouchMoveSpeed);
+
+    let tvx = 0,
+      tvz = 0,
+      targetYaw = this.yaw;
+    if (it.precision) {
+      targetYaw = cy;
+      const fwd = mz > 0 ? mz * gaitSpeed : mz * SPEED.reverse;
+      const side = mx * Math.min(SPEED.strafe, gaitSpeed);
+      tvx = fx * fwd + rx * side;
+      tvz = fz * fwd + rz * side;
+    } else if (inMag > 1e-3) {
+      const dx = fx * mz + rx * mx,
+        dz = fz * mz + rz * mx;
+      const dl = Math.hypot(dx, dz);
+      targetYaw = Math.atan2(dx, dz);
+      const err = Math.abs(wrap(targetYaw - this.yaw));
+      // Pivot: when heading error is large, speed drops so the body turns before travelling.
+      const align = err > ASSUMPTIONS.pivotTurnAlign ? 0.2 : Math.max(0.2, Math.cos(Math.min(err, Math.PI / 2)) ** 0.5);
+      const sp = gaitSpeed * inMag * (this.stable ? align : 1);
+      tvx = (dx / dl) * sp;
+      tvz = (dz / dl) * sp;
+    }
+
+    // ── turn (cap 480°/s) ──
+    if (it.precision || inMag > 1e-3) {
+      const d = wrap(targetYaw - this.yaw);
+      const cap = MOTOR.turnCapRad * DT * (this.stable ? 1 : MOTOR.airSteer);
+      this.yaw = wrap(this.yaw + Math.max(-cap, Math.min(cap, d)));
+    }
+
+    // ── accelerate / brake ──
+    const air = this.stable ? 1 : MOTOR.airSteer;
+    const curSp = Math.hypot(this.vx, this.vz);
+    const tgtSp = Math.hypot(tvx, tvz);
+    const dvx = tvx - this.vx,
+      dvz = tvz - this.vz;
+    const dvl = Math.hypot(dvx, dvz);
+    const speeding = tgtSp >= curSp - 1e-6 && this.vx * tvx + this.vz * tvz >= 0;
+    const maxDv = (speeding ? MOTOR.accel : MOTOR.brake) * air * DT;
+    if (dvl > maxDv) {
+      this.vx += (dvx / dvl) * maxDv;
+      this.vz += (dvz / dvl) * maxDv;
+    } else {
+      this.vx = tvx;
+      this.vz = tvz;
+    }
+
+    // ── jump ──
+    let jumped = false;
+    const canJump = (this.stable || this.coyote > 0) && !this.jumpConsumed;
+    if (this.jumpBuffer > 0 && canJump) {
+      if (this.crouched && this.canStand()) this.setCrouch(false);
+      if (!this.crouched) {
+        this.vy = MOTOR.jumpImpulse;
+        this.jumpBuffer = 0;
+        this.coyote = 0;
+        this.jumpConsumed = true;
+        this.stable = false;
+        this.grounded = false;
+        jumped = true;
+        this.jumps++;
+      }
+    }
+
+    // ── gravity (exact constant-acceleration step, so the apex matches v²/2g) ──
+    let dy = 0;
+    if (!this.stable || this.vy > 0) {
+      dy = this.vy * DT + 0.5 * MOTOR.gravity * DT * DT;
+      this.vy += MOTOR.gravity * DT;
+    } else this.vy = 0;
+    // Grounded: zero vertical intent; snap-to-ground keeps contact (a small downward push stalls Rapier's KCC on flat ground).
+    const desired = { x: this.vx * DT, y: dy, z: this.vz * DT };
+
+    // Skip snap while rising.
+    if (this.vy > 0) this.ctrl.disableSnapToGround();
+    else this.ctrl.enableSnapToGround(ASSUMPTIONS.snapToGround);
+
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    const mv = this.ctrl.computedMovement();
+    const collisions: string[] = [];
+    const wallNormals: { x: number; z: number }[] = [];
+    const climbCos = Math.cos(MOTOR.maxSlopeClimb);
+    for (let i = 0; i < this.ctrl.numComputedCollisions(); i++) {
+      const c = this.ctrl.computedCollision(i);
+      if (!c) continue;
+      const o = c.collider ? this.y.owners.get(c.collider.handle) : undefined;
+      if (o && !collisions.includes(o)) collisions.push(o);
+      const n = c.normal1;
+      // Contacts at or below step height on grounded travel are left to autostep (risers are not walls).
+      const contactH = c.witness1.y - this.sole.y;
+      const riser = this.stable && contactH <= MOTOR.stepMaxHeight + CAPSULE.skin + 0.02;
+      if (n.y < climbCos && !riser) {
+        const l = Math.hypot(n.x, n.z);
+        if (l > 1e-3) wallNormals.push({ x: n.x / l, z: n.z / l });
+      }
+    }
+
+    this.sole.x += mv.x;
+    this.sole.y += mv.y;
+    this.sole.z += mv.z;
+    this.body.setNextKinematicTranslation(this.sole);
+
+    // ── resolve velocity against what actually blocked travel (prevents wall-running) ──
+    // Only when horizontal travel was really cut short (a successful autostep is not a block):
+    // remove the velocity component into each wall-like / too-steep contact normal.
+    const dh = Math.hypot(desired.x, desired.z);
+    const mh = Math.hypot(mv.x, mv.z);
+    if (dh > 1e-6 && mh < dh * 0.98) {
+      for (const n of wallNormals) {
+        const into = this.vx * n.x + this.vz * n.z;
+        if (into < 0) {
+          this.vx -= n.x * into;
+          this.vz -= n.z * into;
+        }
+      }
+      // never carry more speed than the travel the solver allowed (corner wedges)
+      const vh = Math.hypot(this.vx, this.vz);
+      const cap = mh / DT + MOTOR.accel * DT;
+      if (vh > cap && wallNormals.length > 1) {
+        this.vx *= cap / vh;
+        this.vz *= cap / vh;
+      }
+    }
+    let ceilingHit = false;
+    if (this.vy > 0 && mv.y < desired.y - 1e-4) {
+      this.vy = 0;
+      ceilingHit = true;
+    } else if (this.vy < 0 && mv.y > desired.y + 1e-4) {
+      this.vy = mv.y / DT; // falling motion was resisted (slope/ledge): keep only the real fall rate
+    }
+
+    // ── ground with hysteresis ──
+    const probe = this.probeGround();
+    const wasStable = this.stable;
+    const ctrlGrounded = this.ctrl.computedGrounded();
+    const nearFloor = probe !== null && probe.dist <= ASSUMPTIONS.groundProbeKeep;
+    this.grounded = this.vy <= 0 && (ctrlGrounded || (wasStable && nearFloor));
+    const angle = probe ? Math.acos(Math.min(1, Math.max(-1, probe.normal[1]))) : null;
+    const steep = angle !== null && angle > MOTOR.minSlopeSlide;
+    this.stable = this.grounded && !steep;
+    if (this.grounded && steep) {
+      // Sliding: carry the solver's actual travel along the slope so the slide accelerates under gravity.
+      this.vx = mv.x / DT;
+      this.vy = Math.min(0, mv.y / DT);
+      this.vz = mv.z / DT;
+    }
+    let landed = false;
+    let landingSpeed = 0;
+    if (this.stable) {
+      if (!wasStable) {
+        landed = true;
+        landingSpeed = -this.vy;
+      }
+      this.coyote = MOTOR.coyoteS;
+      this.jumpConsumed = false; // reset on confirmed ground
+      if (this.vy < 0) this.vy = 0;
+    } else if (wasStable && !jumped) {
+      // walked off: coyote window already primed
+    }
+
+    // ── water ──
+    const wd = this.waterDepth();
+    if (!this.wading && wd >= ASSUMPTIONS.wadeEnterDepth) this.wading = true;
+    else if (this.wading && wd < ASSUMPTIONS.wadeExitDepth) this.wading = false;
+
+    const state: MotorState = this.stable ? 'ground' : this.grounded && steep ? 'slide' : 'air';
+    this.t = {
+      tick: this.tick,
+      sole: [this.sole.x, this.sole.y, this.sole.z],
+      yaw: this.yaw,
+      vel: [this.vx, this.vy, this.vz],
+      actualSpeed: Math.hypot(mv.x, mv.z) / DT,
+      commandedSpeed: tgtSp,
+      state,
+      grounded: this.grounded,
+      groundAngleDeg: angle === null ? null : (angle * 180) / Math.PI,
+      groundNormal: probe?.normal ?? null,
+      groundOwner: probe?.owner ?? null,
+      crouched: this.crouched,
+      standBlocked,
+      wadeDepth: wd,
+      wading: this.wading,
+      jumps: this.jumps,
+      jumpedThisTick: jumped,
+      landedThisTick: landed,
+      landingSpeed,
+      ceilingHit,
+      collisions,
+    };
+    return this.t;
+  }
+}

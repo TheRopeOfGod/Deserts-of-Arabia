@@ -1,0 +1,450 @@
+{
+  "env": {
+    "node": "v22.23.5",
+    "os": "Linux 6.18.44-fc-v1478 x64",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "physicsHz": 60,
+    "commit": "90a6d7f+dirty",
+    "date": "2026-12-10T10:13:13.354Z"
+  },
+  "counts": {
+    "PASS": 45,
+    "UNVERIFIED": 6
+  },
+  "results": [
+    {
+      "gate": "A0",
+      "id": "A0-01",
+      "name": "Deterministic replay (bitwise identical trace, two runs)",
+      "status": "PASS",
+      "expected": "identical per-tick positions",
+      "observed": "264 ticks, identical=true",
+      "replay": "m01_jog"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-02",
+      "name": "Catch-up clamp ≤4 ticks/frame; 10 s resume backlog discarded",
+      "status": "PASS",
+      "expected": "frame(0.2 s)=4 ticks, frame(10 s)=1 tick",
+      "observed": "frame(0.2)=4, frame(10)=1, discarded=10.12 s"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-03",
+      "name": "Blur mid-jump: input cleared, sim paused, capsule lands and stays on course",
+      "status": "PASS",
+      "expected": "0 ticks while paused; lands; stops; no extra jump",
+      "observed": "paused ticks=0; airborne at blur y=0.786; end y=0.015 state=ground; final speed=0.000; jumps=1"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-04",
+      "name": "Suspended tab (30 s frame, no blur): no catch-up teleport",
+      "status": "PASS",
+      "expected": "≤ one tick of travel (0.052 m)",
+      "observed": "travel in resume frame = 0.052 m"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-walk",
+      "name": "Fixed-input walk: capsule endpoints at 30/60/120 fps",
+      "status": "PASS",
+      "expected": "endpoint spread ≤ 0.10 m",
+      "observed": "ends 30fps x=10.053, 60fps x=10.053, 120fps x=10.053; spread 0.000 m",
+      "replay": "m01_walk"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-walk-speed",
+      "name": "walk: steady speed and no oscillation",
+      "status": "PASS",
+      "expected": "1.45 m/s, σ < 0.01",
+      "observed": "mean 1.450 m/s, σ 0.0007",
+      "replay": "m01_walk"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-jog",
+      "name": "Fixed-input jog: capsule endpoints at 30/60/120 fps",
+      "status": "PASS",
+      "expected": "endpoint spread ≤ 0.10 m",
+      "observed": "ends 30fps x=10.293, 60fps x=10.293, 120fps x=10.293; spread 0.000 m",
+      "replay": "m01_jog"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-jog-speed",
+      "name": "jog: steady speed and no oscillation",
+      "status": "PASS",
+      "expected": "3.1 m/s, σ < 0.01",
+      "observed": "mean 3.098 m/s, σ 0.0067",
+      "replay": "m01_jog"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-sprint",
+      "name": "Fixed-input sprint: capsule endpoints at 30/60/120 fps",
+      "status": "PASS",
+      "expected": "endpoint spread ≤ 0.10 m",
+      "observed": "ends 30fps x=10.933, 60fps x=10.933, 120fps x=10.933; spread 0.000 m",
+      "replay": "m01_sprint"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-sprint-speed",
+      "name": "sprint: steady speed and no oscillation",
+      "status": "PASS",
+      "expected": "5.2 m/s, σ < 0.01",
+      "observed": "mean 5.199 m/s, σ 0.0053",
+      "replay": "m01_sprint"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-live-walk",
+      "name": "walk, frame-sampled live input at 30/60/120 fps (informative)",
+      "status": "PASS",
+      "expected": "≤ one 30 fps frame of travel (0.058 m)",
+      "observed": "spread 0.024 m",
+      "replay": "m01_walk"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-live-jog",
+      "name": "jog, frame-sampled live input at 30/60/120 fps (informative)",
+      "status": "PASS",
+      "expected": "≤ one 30 fps frame of travel (0.113 m)",
+      "observed": "spread 0.000 m",
+      "replay": "m01_jog"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-live-sprint",
+      "name": "sprint, frame-sampled live input at 30/60/120 fps (informative)",
+      "status": "PASS",
+      "expected": "≤ one 30 fps frame of travel (0.183 m)",
+      "observed": "spread 0.087 m",
+      "replay": "m01_sprint"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-jitter",
+      "name": "Fixed-step playback with jittered frame times (30–144 fps)",
+      "status": "PASS",
+      "expected": "identical to 60 fps run",
+      "observed": "Δ 0.000000 m",
+      "replay": "m01_jog"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-feet",
+      "name": "Planted-foot drift ≤0.04 m, no mirrored knee",
+      "status": "UNVERIFIED",
+      "expected": "needs rig + contact-tagged gait clips",
+      "observed": "UNVERIFIED: no skinned courier or clips supplied (A1 open)"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-crouch",
+      "name": "Crouch under 1.40 m ceiling; stand refused inside; stands after exit",
+      "status": "PASS",
+      "expected": "capsule top ≤ 1.40 inside; stand refused; stands outside",
+      "observed": "max top inside 1.179 m; refused=true; standing at end=true",
+      "replay": "m02_crouch_tunnel"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-sole",
+      "name": "Sole height when settled (crouch resize keeps soles in place)",
+      "status": "PASS",
+      "expected": "|sole − floor| ≤ 0.03 m",
+      "observed": "max deviation 0.0042 m (skin 0.015)",
+      "replay": "m02_crouch_tunnel"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-nodouble",
+      "name": "Repeated jump presses in air: one jump only",
+      "status": "PASS",
+      "expected": "1 jump per ground contact (2 in script)",
+      "observed": "jumps before first landing=1, total=2",
+      "replay": "m02_jump_spam"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-apex",
+      "name": "Jump apex",
+      "status": "PASS",
+      "expected": "≈0.858 m (5.4²/2·17)",
+      "observed": "0.858 m",
+      "replay": "m02_jump_spam"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-coyote",
+      "name": "Coyote 80 ms: jump 50 ms after leaving edge; refused at 150 ms",
+      "status": "PASS",
+      "expected": "50 ms → jump; 150 ms → none",
+      "observed": "50 ms jumps=1; 150 ms jumps=0"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-buffer",
+      "name": "Jump buffer 100 ms: press 83 ms before landing jumps; 200 ms does not",
+      "status": "PASS",
+      "expected": "83 ms → 2 jumps; 200 ms → 1",
+      "observed": "83 ms → 2; 200 ms → 1 (landing tick 37)"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-precision",
+      "name": "Precision mode back / strafe speeds, facing held",
+      "status": "PASS",
+      "expected": "back 1.1, strafe 1.35 m/s",
+      "observed": "back 1.100, strafe R 1.348, L 1.349",
+      "replay": "m02_precision"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-turn",
+      "name": "Free-mode 180° turn respects 480°/s cap",
+      "status": "PASS",
+      "expected": "peak ≤ 480°/s, ends facing −X",
+      "observed": "peak 480.0°/s, final yaw -90.0°",
+      "replay": "m02_precision"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-lintel",
+      "name": "Door: open with E, jump under 1.95 m lintel, walk through",
+      "status": "PASS",
+      "expected": "head ≤ 1.95 m, ceiling contact, passes door",
+      "observed": "max head 1.935 m; ceiling hit=true; through=true",
+      "replay": "m02_door_lintel"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-pose",
+      "name": "No bind-pose pop or hyperextended leg",
+      "status": "UNVERIFIED",
+      "expected": "needs rig + clips",
+      "observed": "UNVERIFIED: no rig (A1 open)"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-step_018",
+      "name": "Step 0.18 m at 0°/±30° and reverse",
+      "status": "PASS",
+      "expected": "climbs to 0.18, walks back down",
+      "observed": "0°: top 0.181, reverse ends y=-0.000; 30°: top 0.181, reverse ends y=-0.000; -30°: top 0.181, reverse ends y=-0.000",
+      "replay": "m03_step_018_h0"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-step_028",
+      "name": "Step 0.28 m at 0°/±30° and reverse",
+      "status": "PASS",
+      "expected": "climbs to 0.28, walks back down",
+      "observed": "0°: top 0.281, reverse ends y=-0.000; 30°: top 0.282, reverse ends y=-0.000; -30°: top 0.280, reverse ends y=-0.000",
+      "replay": "m03_step_028_h0"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-step_036",
+      "name": "Step 0.36 m at 0°/±30° and reverse",
+      "status": "PASS",
+      "expected": "rejected: no rise, stops at riser",
+      "observed": "0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.715; -30°: top 0.002, max x 2.712",
+      "replay": "m03_step_036_h0"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-stair",
+      "name": "Marked stair: 4 × 0.28 m risers, 0.20 m tread",
+      "status": "PASS",
+      "expected": "reaches 1.12 m, walks back down",
+      "observed": "top 1.121 m, end y -0.000",
+      "replay": "m03_stair_narrow"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-ramp-climb",
+      "name": "30° climbable; 44° and 52° not climbable",
+      "status": "PASS",
+      "expected": "30° reaches 2.0 m; 44°/52° gain < 0.10 m",
+      "observed": "30° 2.003; 44° 0.011; 52° 0.009",
+      "replay": "m03_ramp_30_climb"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-ramp-stand",
+      "name": "Stand still: 30° stable, 44° stable (no slide below 48°), 52° slides",
+      "status": "PASS",
+      "expected": "30°/44° drift < 0.02 m; 52° slides down",
+      "observed": "30° drift 0.0104; 44° drift 0.0119; 52° descended 1.029 m",
+      "replay": "m03_ramp_52_stand"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-wall_press",
+      "name": "Press into wall head-on for 3 s",
+      "status": "PASS",
+      "expected": "no penetration, no climb, resolved speed → 0",
+      "observed": "penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.024 m/s",
+      "replay": "m03_wall_press"
+    },
+    {
+      "gate": "M03",
+      "id": "M03-wall_press_30",
+      "name": "Press into wall at 30° for 3 s (slides into corner)",
+      "status": "PASS",
+      "expected": "no penetration, no climb, resolved speed → 0",
+      "observed": "penetration 0.0004 m; max rise 0.0031; resolved speed last 1 s ≤ 0.025 m/s",
+      "replay": "m03_wall_press_30"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-wall",
+      "name": "Camera wall: retract same frame, no view through geometry",
+      "status": "PASS",
+      "expected": "arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry",
+      "observed": "arm 0.434 m (hit wall_press); LOS blocked=false; eye inside=false"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-corner",
+      "name": "Camera corner: retract same frame, no view through geometry",
+      "status": "PASS",
+      "expected": "arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry",
+      "observed": "arm 0.476 m (hit wall_press); LOS blocked=false; eye inside=false"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-eave",
+      "name": "Camera eave: retract same frame, no view through geometry",
+      "status": "PASS",
+      "expected": "arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry",
+      "observed": "arm 0.367 m (hit eave_house); LOS blocked=false; eye inside=false"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-doorway",
+      "name": "Camera doorway: retract same frame, no view through geometry",
+      "status": "PASS",
+      "expected": "arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry",
+      "observed": "arm 0.421 m (hit doorwall_n); LOS blocked=false; eye inside=false"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-recover",
+      "name": "Camera eases back out after leaving the wall",
+      "status": "PASS",
+      "expected": "≥97% arm within 0.22 s",
+      "observed": "0.150 s"
+    },
+    {
+      "gate": "M04",
+      "id": "M04-ui150",
+      "name": "Repeat at 150% UI; HUD does not obscure landing",
+      "status": "UNVERIFIED",
+      "expected": "manual check in browser at 150% zoom",
+      "observed": "UNVERIFIED: needs human visual review on target display"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-low",
+      "name": "Reachable 1.80 m lip from standing (20 jittered attempts)",
+      "status": "PASS",
+      "expected": "≥19/20 eligible",
+      "observed": "20/20 "
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-roof-stand",
+      "name": "2.60 m roof from standing is out of reach",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 (lip # m > # m reach×20)"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-roof-jump",
+      "name": "2.60 m open roof becomes eligible during a real jump",
+      "status": "PASS",
+      "expected": "≥19/20 eligible at some airborne tick",
+      "observed": "20/20 "
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-over",
+      "name": "Overreach 3.40 m lip refused even at apex",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 (top above reach (probe started inside)×20, lip # m > # m reach×20)"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-blocked",
+      "name": "Blocked roof (no clearance behind lip) refused",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 (lip # m > # m reach×20, no clearance behind lip (roof_blocker)×20)"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-angled",
+      "name": "Angled edge (50° to approach) refused",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 (facing #° > #°×20)"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-q-angled-aligned",
+      "name": "Same angled edge, approached square-on: eligible",
+      "status": "PASS",
+      "expected": "≥19/20",
+      "observed": "20/20"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-catch",
+      "name": "Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation",
+      "status": "UNVERIFIED",
+      "expected": "needs hang/mantle clips with baked pelvis curve + hand bones",
+      "observed": "UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3)"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-all",
+      "name": "Ladder, rock chain, low vault, interrupted mantle, save while hanging",
+      "status": "UNVERIFIED",
+      "expected": "ladder_up/down, vault curve, mantle curves; save system (ticket E)",
+      "observed": "UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-door",
+      "name": "Hinged leaf waits while the capsule is in its swing, then completes",
+      "status": "PASS",
+      "expected": "leaf stops, capsule not pushed, opens once clear",
+      "observed": "blocked=true, leaf held at 24.0°, capsule moved 0.0001 m, completed=true"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-water",
+      "name": "Shallow water 0.45 m raises wade flag, clears on exit (hysteresis)",
+      "status": "PASS",
+      "expected": "wading inside, not after exit",
+      "observed": "wading inside=true; after exit=clear"
+    },
+    {
+      "gate": "A0",
+      "id": "A0-swim",
+      "name": "Swim on buoyancy threshold",
+      "status": "UNVERIFIED",
+      "expected": "buoyancy threshold + swim clips",
+      "observed": "UNVERIFIED: threshold not specified; no swim clips"
+    }
+  ]
+}

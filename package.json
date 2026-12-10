@@ -1,0 +1,23 @@
+{
+  "name": "deserts-of-arabia",
+  "version": "0.0.1",
+  "description": "DESERTS OF ARABIA \u2014 desktop browser build (fictional historical survival adventure)",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "0.21.0",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/node": "26.6.11",
+    "@types/three": "0.187.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.4.2"
+  },
+  "private": true,
+  "type": "module"
+}

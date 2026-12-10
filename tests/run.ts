@@ -1,0 +1,427 @@
+// Headless, deterministic movement test suite for ticket A0 (+ capsule-level parts of M01–M05).
+// Run: npm test   → writes evidence/test-report.{json,md}
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { execSync } from 'node:child_process';
+import os from 'node:os';
+import { CAMERA, CAPSULE, DT, MOTOR, SPEED } from '../src/config/movement';
+import { neutralIntent, type Intent } from '../src/input/intent';
+import type { MotorTelemetry } from '../src/motor/motor';
+import { CameraRig } from '../src/camera/cameraRig';
+import { queryLedge } from '../src/traversal/ledgeQuery';
+import { ANGLED, CLIMB_X, LIPS, RAMP_RISE, RAMP_X0, STEPS, TUNNEL, type Vec3 } from '../src/simulation/course';
+import { initPhysics, QUERY_WORLD } from '../src/simulation/world';
+import { YardSim } from '../src/simulation/yardSim';
+import { ReplayDriver } from '../src/simulation/replayDriver';
+import { replayById } from '../src/simulation/replays';
+
+type Status = 'PASS' | 'FAIL' | 'UNVERIFIED';
+interface Result {
+  id: string;
+  gate: string;
+  name: string;
+  status: Status;
+  expected: string;
+  observed: string;
+  replay?: string;
+}
+const results: Result[] = [];
+const rec = (gate: string, id: string, name: string, ok: boolean | null, expected: string, observed: string, replay?: string) =>
+  results.push({ gate, id, name, status: ok === null ? 'UNVERIFIED' : ok ? 'PASS' : 'FAIL', expected, observed, replay });
+const f = (n: number, d = 3) => n.toFixed(d);
+const deg = (d: number) => (d * Math.PI) / 180;
+const E = Math.PI / 2;
+
+type Snap = Pick<MotorTelemetry, 'tick' | 'sole' | 'yaw' | 'vel' | 'actualSpeed' | 'state' | 'crouched' | 'standBlocked' | 'jumps' | 'wading' | 'ceilingHit' | 'landedThisTick' | 'groundAngleDeg'>;
+const snap = (t: MotorTelemetry): Snap => ({ tick: t.tick, sole: [...t.sole] as Vec3, yaw: t.yaw, vel: [...t.vel] as Vec3, actualSpeed: t.actualSpeed, state: t.state, crouched: t.crouched, standBlocked: t.standBlocked, jumps: t.jumps, wading: t.wading, ceilingHit: t.ceilingHit, landedThisTick: t.landedThisTick, groundAngleDeg: t.groundAngleDeg });
+
+function runReplay(id: string, frameDt: number | (() => number) = DT, mode: 'tick' | 'frame' = 'tick') {
+  const r = replayById(id);
+  if (!r) throw new Error(`no replay ${id}`);
+  const sim = new YardSim();
+  const d = new ReplayDriver(sim, r, mode);
+  const trace: Snap[] = [];
+  const segAtTick: number[] = [];
+  while (d.t < d.duration) {
+    const dt = typeof frameDt === 'function' ? frameDt() : frameDt;
+    d.frame(dt, (t) => {
+      trace.push(snap(t));
+      segAtTick.push(d.seg);
+    });
+  }
+  return { sim, trace, segAtTick, end: sim.t.sole as Vec3 };
+}
+const dist = (a: Vec3, b: Vec3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const it = (o: Partial<Intent> = {}): Intent => ({ ...neutralIntent(E), ...o });
+
+await initPhysics();
+
+// ═════ A0: reproducibility, fixed step, suspend ═════
+{
+  const a = runReplay('m01_jog');
+  const b = runReplay('m01_jog');
+  const same = a.trace.length === b.trace.length && a.trace.every((s, i) => s.sole.every((v, k) => v === b.trace[i].sole[k]));
+  rec('A0', 'A0-01', 'Deterministic replay (bitwise identical trace, two runs)', same, 'identical per-tick positions', `${a.trace.length} ticks, identical=${same}`, 'm01_jog');
+}
+{
+  // Catch-up clamp & resume backlog discard.
+  const sim = new YardSim();
+  const n1 = sim.frame(0.2, it()); // 12 ticks of backlog → clamped to 4
+  const n2 = sim.frame(10, it()); // tab resume after 10 s → treated as one tick
+  rec('A0', 'A0-02', 'Catch-up clamp ≤4 ticks/frame; 10 s resume backlog discarded', n1 === 4 && n2 === 1, 'frame(0.2 s)=4 ticks, frame(10 s)=1 tick', `frame(0.2)=${n1}, frame(10)=${n2}, discarded=${f(sim.stepper.discarded, 2)} s`);
+}
+{
+  // Blur while running and while airborne: input clears, sim pauses, capsule stays on course.
+  const sim = new YardSim([-4, 0, -6], E);
+  for (let i = 0; i < 60; i++) sim.frame(DT, it({ moveZ: 1, gait: 'sprint' }));
+  sim.frame(DT, it({ moveZ: 1, gait: 'sprint', jump: true }));
+  for (let i = 0; i < 12; i++) sim.frame(DT, it({ moveZ: 1, gait: 'sprint', jump: true }));
+  const before = [...sim.t.sole] as Vec3;
+  sim.suspend('blur');
+  const pausedTicks = sim.frame(5, it({ moveZ: 1, gait: 'sprint', jump: true }));
+  sim.resume();
+  // After resume the input layer delivers a cleared intent (held keys dropped on blur).
+  let maxH = 0;
+  for (let i = 0; i < 120; i++) {
+    sim.frame(DT, it());
+    maxH = Math.max(maxH, Math.hypot(sim.t.vel[0], sim.t.vel[2]));
+  }
+  const end = sim.t.sole;
+  const ok = pausedTicks === 0 && sim.t.state === 'ground' && Math.abs(end[1] - CAPSULE.skin) < 0.03 && Math.hypot(sim.t.vel[0], sim.t.vel[2]) < 1e-3 && sim.t.jumps === 1 && Number.isFinite(end[0]);
+  rec('A0', 'A0-03', 'Blur mid-jump: input cleared, sim paused, capsule lands and stays on course', ok, '0 ticks while paused; lands; stops; no extra jump', `paused ticks=${pausedTicks}; airborne at blur y=${f(before[1])}; end y=${f(end[1])} state=${sim.t.state}; final speed=${f(Math.hypot(sim.t.vel[0], sim.t.vel[2]))}; jumps=${sim.t.jumps}`);
+}
+{
+  // Suspended tab without blur event: single huge frame while holding input.
+  const sim = new YardSim([-4, 0, -6], E);
+  for (let i = 0; i < 30; i++) sim.frame(DT, it({ moveZ: 1 }));
+  const x0 = sim.t.sole[0];
+  sim.frame(30, it({ moveZ: 1 }));
+  const jump = sim.t.sole[0] - x0;
+  rec('A0', 'A0-04', 'Suspended tab (30 s frame, no blur): no catch-up teleport', jump < SPEED.jog * DT * 1.5, `≤ one tick of travel (${f(SPEED.jog * DT)} m)`, `travel in resume frame = ${f(jump)} m`);
+}
+
+// ═════ M01 (capsule part): endpoints at 30/60/120 fps ═════
+for (const g of ['walk', 'jog', 'sprint'] as const) {
+  const id = `m01_${g}`;
+  const runs = [30, 60, 120].map((fps) => ({ fps, ...runReplay(id, 1 / fps) }));
+  const spread = Math.max(...runs.flatMap((a) => runs.map((b) => dist(a.end, b.end))));
+  // steady-state speed oscillation in the middle of the hold at 60 fps
+  const r60 = runs[1];
+  const holdTicks = Math.round(replayById(id)!.segs[0].dur / DT);
+  const win = r60.trace.slice(Math.round(holdTicks * 0.4), Math.round(holdTicks * 0.9)).map((s) => s.actualSpeed);
+  const mean = win.reduce((a, b) => a + b, 0) / win.length;
+  const sd = Math.sqrt(win.reduce((a, b) => a + (b - mean) ** 2, 0) / win.length);
+  const target = SPEED[g];
+  rec('M01', `M01-${g}`, `Fixed-input ${g}: capsule endpoints at 30/60/120 fps`, spread <= 0.1, 'endpoint spread ≤ 0.10 m', `ends ${runs.map((r) => `${r.fps}fps x=${f(r.end[0])}`).join(', ')}; spread ${f(spread)} m`, id);
+  rec('M01', `M01-${g}-speed`, `${g}: steady speed and no oscillation`, Math.abs(mean - target) < 0.01 && sd < 0.01, `${target} m/s, σ < 0.01`, `mean ${f(mean)} m/s, σ ${f(sd, 4)}`, id);
+}
+for (const g of ['walk', 'jog', 'sprint'] as const) {
+  // Live input is sampled per display frame: a release can land up to one frame late.
+  const id = `m01_${g}`;
+  const ends = [30, 60, 120].map((fps) => runReplay(id, 1 / fps, 'frame').end);
+  const spread = Math.max(...ends.flatMap((a) => ends.map((b) => dist(a, b))));
+  const bound = SPEED[g] / 30 + 0.01; // one 30 fps frame of travel
+  rec('M01', `M01-live-${g}`, `${g}, frame-sampled live input at 30/60/120 fps (informative)`, spread <= bound, `≤ one 30 fps frame of travel (${f(bound)} m)`, `spread ${f(spread)} m`, id);
+}
+{
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31);
+  const a = runReplay('m01_jog', 1 / 60).end;
+  const b = runReplay('m01_jog', () => 1 / (30 + rnd() * 114)).end;
+  rec('M01', 'M01-jitter', 'Fixed-step playback with jittered frame times (30–144 fps)', dist(a, b) <= 1e-9, 'identical to 60 fps run', `Δ ${f(dist(a, b), 6)} m`, 'm01_jog');
+}
+rec('M01', 'M01-feet', 'Planted-foot drift ≤0.04 m, no mirrored knee', null, 'needs rig + contact-tagged gait clips', 'UNVERIFIED: no skinned courier or clips supplied (A1 open)');
+
+// ═════ M02 (capsule part) ═════
+{
+  const { trace, segAtTick } = runReplay('m02_crouch_tunnel');
+  const inside = trace.filter((s) => s.sole[0] > TUNNEL.x0 - CAPSULE.radius && s.sole[0] < TUNNEL.x1 + CAPSULE.radius);
+  const maxTop = Math.max(...inside.map((s) => s.sole[1] + (s.crouched ? CAPSULE.crouchHeight : CAPSULE.height)));
+  const refused = trace.some((s, i) => segAtTick[i] === 2 && s.standBlocked && s.crouched);
+  const stoodAfter = !trace[trace.length - 1].crouched;
+  const settled = trace.filter((s) => s.state === 'ground').map((s) => s.sole[1]);
+  const soleDev = Math.max(...settled.map((y) => Math.abs(y - CAPSULE.skin)));
+  rec('M02', 'M02-crouch', 'Crouch under 1.40 m ceiling; stand refused inside; stands after exit', maxTop <= TUNNEL.underside + 0.001 && refused && stoodAfter, 'capsule top ≤ 1.40 inside; stand refused; stands outside', `max top inside ${f(maxTop)} m; refused=${refused}; standing at end=${stoodAfter}`, 'm02_crouch_tunnel');
+  rec('M02', 'M02-sole', 'Sole height when settled (crouch resize keeps soles in place)', soleDev <= 0.03, '|sole − floor| ≤ 0.03 m', `max deviation ${f(soleDev, 4)} m (skin ${CAPSULE.skin})`, 'm02_crouch_tunnel');
+}
+{
+  const { trace } = runReplay('m02_jump_spam');
+  const firstLand = trace.findIndex((s, i) => i > 15 && s.landedThisTick);
+  const jumpsBeforeLand = trace[firstLand - 1].jumps;
+  const apex = Math.max(...trace.slice(0, firstLand).map((s) => s.sole[1])) - CAPSULE.skin;
+  const theory = MOTOR.jumpImpulse ** 2 / (2 * -MOTOR.gravity);
+  rec('M02', 'M02-nodouble', 'Repeated jump presses in air: one jump only', jumpsBeforeLand === 1 && trace[trace.length - 1].jumps === 2, '1 jump per ground contact (2 in script)', `jumps before first landing=${jumpsBeforeLand}, total=${trace[trace.length - 1].jumps}`, 'm02_jump_spam');
+  rec('M02', 'M02-apex', 'Jump apex', Math.abs(apex - theory) < 0.02, `≈${f(theory)} m (5.4²/2·17)`, `${f(apex)} m`, 'm02_jump_spam');
+}
+{
+  // Coyote time: walk off the 2 m platform top of ramp_30.
+  const top = RAMP_X0 + RAMP_RISE / Math.tan(deg(30));
+  const run = (pressAfter: number | null) => {
+    const sim = new YardSim([top + 0.6, RAMP_RISE, -5], E);
+    let left = -1;
+    for (let i = 0; i < 120; i++) {
+      const press = left >= 0 && pressAfter !== null && i >= left + pressAfter && i < left + pressAfter + 2;
+      const t = sim.tick(it({ moveZ: 1, gait: 'walk', jump: press }));
+      if (left < 0 && t.state !== 'ground' && i > 5) left = i;
+    }
+    return sim.t.jumps;
+  };
+  const inWin = run(3);
+  const outWin = run(9);
+  rec('M02', 'M02-coyote', 'Coyote 80 ms: jump 50 ms after leaving edge; refused at 150 ms', inWin === 1 && outWin === 0, '50 ms → jump; 150 ms → none', `50 ms jumps=${inWin}; 150 ms jumps=${outWin}`);
+}
+{
+  // Jump buffer 100 ms.
+  const land = (() => {
+    const sim = new YardSim([-6, 0, -10], E);
+    for (let i = 0; i < 10; i++) sim.tick(it());
+    sim.tick(it({ jump: true }));
+    for (let i = 1; i < 120; i++) if (sim.tick(it()).landedThisTick) return i;
+    return -1;
+  })();
+  const run = (early: number) => {
+    const sim = new YardSim([-6, 0, -10], E);
+    for (let i = 0; i < 10; i++) sim.tick(it());
+    sim.tick(it({ jump: true }));
+    for (let i = 1; i < 120; i++) sim.tick(it({ jump: i >= land - early && i < land - early + 2 }));
+    return sim.t.jumps;
+  };
+  const inB = run(5);
+  const outB = run(12);
+  rec('M02', 'M02-buffer', 'Jump buffer 100 ms: press 83 ms before landing jumps; 200 ms does not', inB === 2 && outB === 1, '83 ms → 2 jumps; 200 ms → 1', `83 ms → ${inB}; 200 ms → ${outB} (landing tick ${land})`);
+}
+{
+  const { trace, segAtTick } = runReplay('m02_precision');
+  const steady = (seg: number) => {
+    const w = trace.filter((_, i) => segAtTick[i] === seg).slice(40);
+    return w.reduce((a, s) => a + s.actualSpeed, 0) / w.length;
+  };
+  const back = steady(0),
+    strR = steady(1),
+    strL = steady(2);
+  const turnRates = trace.slice(1).map((s, i) => Math.abs(Math.atan2(Math.sin(s.yaw - trace[i].yaw), Math.cos(s.yaw - trace[i].yaw))) / DT);
+  const maxTurn = (Math.max(...turnRates) * 180) / Math.PI;
+  const yawEnd = trace[trace.length - 1].yaw;
+  rec('M02', 'M02-precision', 'Precision mode back / strafe speeds, facing held', Math.abs(back - SPEED.reverse) < 0.02 && Math.abs(strR - SPEED.strafe) < 0.02 && Math.abs(strL - SPEED.strafe) < 0.02, `back ${SPEED.reverse}, strafe ${SPEED.strafe} m/s`, `back ${f(back)}, strafe R ${f(strR)}, L ${f(strL)}`, 'm02_precision');
+  rec('M02', 'M02-turn', 'Free-mode 180° turn respects 480°/s cap', maxTurn <= 480.5 && Math.abs(Math.abs(yawEnd) - Math.PI / 2) < 0.02, 'peak ≤ 480°/s, ends facing −X', `peak ${f(maxTurn, 1)}°/s, final yaw ${f((yawEnd * 180) / Math.PI, 1)}°`, 'm02_precision');
+}
+{
+  const { trace } = runReplay('m02_door_lintel');
+  const maxTop = Math.max(...trace.map((s) => s.sole[1] + CAPSULE.height));
+  const hit = trace.some((s) => s.ceilingHit);
+  const through = trace[trace.length - 1].sole[0] > 6;
+  rec('M02', 'M02-lintel', 'Door: open with E, jump under 1.95 m lintel, walk through', maxTop <= 1.95 + 0.001 && hit && through, 'head ≤ 1.95 m, ceiling contact, passes door', `max head ${f(maxTop)} m; ceiling hit=${hit}; through=${through}`, 'm02_door_lintel');
+}
+rec('M02', 'M02-pose', 'No bind-pose pop or hyperextended leg', null, 'needs rig + clips', 'UNVERIFIED: no rig (A1 open)');
+
+// ═════ M03 ═════
+for (const s of STEPS) {
+  const obs: string[] = [];
+  let ok = true;
+  for (const h of [0, 30, -30]) {
+    const { trace, end } = runReplay(`m03_${s.id}_h${h}`);
+    const maxY = Math.max(...trace.map((t) => t.sole[1])) - CAPSULE.skin;
+    const maxX = Math.max(...trace.map((t) => t.sole[0]));
+    const up = maxY > s.h - 0.03;
+    const backDown = Math.abs(end[1] - CAPSULE.skin) < 0.03;
+    const pass = s.expect === 'pass' ? up && backDown : !up && maxX < 3 - CAPSULE.radius + 0.001 && maxY < 0.03;
+    ok &&= pass;
+    obs.push(`${h}°: top ${f(maxY)}${s.expect === 'pass' ? `, reverse ends y=${f(end[1] - CAPSULE.skin)}` : `, max x ${f(maxX)}`}`);
+  }
+  rec('M03', `M03-${s.id}`, `Step ${s.h} m at 0°/±30° and reverse`, ok, s.expect === 'pass' ? `climbs to ${s.h}, walks back down` : 'rejected: no rise, stops at riser', obs.join('; '), `m03_${s.id}_h0`);
+}
+{
+  const { trace, end } = runReplay('m03_stair_narrow');
+  const maxY = Math.max(...trace.map((t) => t.sole[1])) - CAPSULE.skin;
+  rec('M03', 'M03-stair', 'Marked stair: 4 × 0.28 m risers, 0.20 m tread', maxY > 1.12 - 0.03 && Math.abs(end[1] - CAPSULE.skin) < 0.03, 'reaches 1.12 m, walks back down', `top ${f(maxY)} m, end y ${f(end[1] - CAPSULE.skin)}`, 'm03_stair_narrow');
+}
+{
+  const r30 = runReplay('m03_ramp_30_climb').trace;
+  const r44 = runReplay('m03_ramp_44_climb').trace;
+  const r52 = runReplay('m03_ramp_52_climb').trace;
+  const top = (t: Snap[]) => Math.max(...t.map((s) => s.sole[1])) - CAPSULE.skin;
+  rec('M03', 'M03-ramp-climb', '30° climbable; 44° and 52° not climbable', top(r30) > RAMP_RISE - 0.03 && top(r44) < 0.1 && top(r52) < 0.1, '30° reaches 2.0 m; 44°/52° gain < 0.10 m', `30° ${f(top(r30))}; 44° ${f(top(r44))}; 52° ${f(top(r52))}`, 'm03_ramp_30_climb');
+  const st = (id: string) => {
+    const t = runReplay(id).trace;
+    const settle = t.slice(30);
+    return { drift: dist(settle[0].sole, settle[settle.length - 1].sole), fell: t[0].sole[1] - t[t.length - 1].sole[1], state: t[t.length - 1].state };
+  };
+  const s30 = st('m03_ramp_30_stand'),
+    s44 = st('m03_ramp_44_stand'),
+    s52 = st('m03_ramp_52_stand');
+  rec('M03', 'M03-ramp-stand', 'Stand still: 30° stable, 44° stable (no slide below 48°), 52° slides', s30.drift < 0.02 && s44.drift < 0.02 && s52.fell > 0.9, '30°/44° drift < 0.02 m; 52° slides down', `30° drift ${f(s30.drift, 4)}; 44° drift ${f(s44.drift, 4)}; 52° descended ${f(s52.fell)} m`, 'm03_ramp_52_stand');
+}
+for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
+  const { trace } = runReplay(id);
+  const face = 18.0;
+  const maxX = Math.max(...trace.map((s) => s.sole[0]));
+  const maxY = Math.max(...trace.map((s) => s.sole[1])) - CAPSULE.skin;
+  const last = trace.slice(-60);
+  const pressSpeed = Math.max(...last.map((s) => s.actualSpeed));
+  const pen = maxX - (face - CAPSULE.radius - CAPSULE.skin);
+  rec('M03', `M03-${id.replace('m03_', '')}`, id.endsWith('30') ? 'Press into wall at 30° for 3 s (slides into corner)' : 'Press into wall head-on for 3 s', pen <= 0.001 && maxY < 0.03 && pressSpeed < 0.05, 'no penetration, no climb, resolved speed → 0', `penetration ${f(pen, 4)} m; max rise ${f(maxY, 4)}; resolved speed last 1 s ≤ ${f(pressSpeed)} m/s`, id);
+}
+
+// ═════ M04 camera (capsule-level) ═════
+{
+  const camCase = (name: string, sole: Vec3, yaw: number, pitch: number, openDoor = false) => {
+    const sim = new YardSim(sole, E);
+    if (openDoor) {
+      sim.motor.teleport([3.6, 0, -19], E);
+      sim.tick(it({ interact: true }));
+      for (let i = 0; i < 90; i++) sim.tick(it());
+      sim.motor.teleport(sole, E);
+    }
+    for (let i = 0; i < 5; i++) sim.tick(it());
+    const cam = new CameraRig(sim.yard, sim.motor.collider);
+    cam.yaw = yaw;
+    cam.pitch = pitch;
+    cam.arm = CAMERA.armLength; // worst case: arm fully out when the wall appears
+    const p = cam.update(DT, sim.motor.sole, false);
+    const R = sim.yard.R;
+    const piv = { x: p.pivot[0], y: p.pivot[1], z: p.pivot[2] };
+    const d = [p.eye[0] - p.pivot[0], p.eye[1] - p.pivot[1], p.eye[2] - p.pivot[2]];
+    const L = Math.hypot(d[0], d[1], d[2]);
+    const los = sim.yard.world.castRay(new R.Ray(piv, { x: d[0] / L, y: d[1] / L, z: d[2] / L }), L, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, sim.motor.collider);
+    let inside = false;
+    sim.yard.world.intersectionsWithShape({ x: p.eye[0], y: p.eye[1], z: p.eye[2] }, { x: 0, y: 0, z: 0, w: 1 }, new R.Ball(0.1), () => ((inside = true), false), R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, sim.motor.collider);
+    const ok = !los && !inside && p.arm < CAMERA.armLength;
+    rec('M04', `M04-${name}`, `Camera ${name}: retract same frame, no view through geometry`, ok, 'arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry', `arm ${f(p.arm)} m (hit ${p.hit}); LOS blocked=${!!los}; eye inside=${inside}`);
+    return { sim, cam };
+  };
+  const { sim, cam } = camCase('wall', [17.4, 0, -1], -E, 0.25);
+  camCase('corner', [17.5, 0, 1.6], (-3 * Math.PI) / 4, 0.25);
+  camCase('eave', [4.5, 0, 26], -E, 0.5);
+  camCase('doorway', [5.0, 0, -19], E + 1.0, 0.2, true);
+  // Recovery: step away from the wall and measure ease-back.
+  sim.motor.teleport([-6, 0, -6], E);
+  sim.yard.world.step();
+  let t = 0;
+  while (cam.update(DT, sim.motor.sole, false).arm < 0.97 * CAMERA.armLength && t < 2) t += DT;
+  rec('M04', 'M04-recover', 'Camera eases back out after leaving the wall', t <= CAMERA.easeBackS + 0.02, `≥97% arm within ${CAMERA.easeBackS} s`, `${f(t)} s`);
+  rec('M04', 'M04-ui150', 'Repeat at 150% UI; HUD does not obscure landing', null, 'manual check in browser at 150% zoom', 'UNVERIFIED: needs human visual review on target display');
+}
+
+// ═════ M05 (query only) ═════
+{
+  let seed = 42;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * 2 - 1;
+  const standQuery = (z: number, n = 20) => {
+    const sim = new YardSim([-6, 0, -6], E);
+    let ok = 0;
+    const reasons = new Map<string, number>();
+    for (let i = 0; i < n; i++) {
+      const pos: Vec3 = [CLIMB_X - CAPSULE.radius - CAPSULE.skin - 0.15 + rnd() * 0.08, CAPSULE.skin, z + rnd() * 0.5];
+      const r = queryLedge(sim.yard, pos, E + deg(10) * rnd(), sim.motor.collider);
+      if (r.ok) ok++;
+      else reasons.set(r.reason.replace(/[0-9.]+/g, '#'), (reasons.get(r.reason.replace(/[0-9.]+/g, '#')) ?? 0) + 1);
+    }
+    return { ok, reasons: [...reasons].map(([k, v]) => `${k}×${v}`).join(', ') };
+  };
+  const jumpQuery = (z: number, n = 20, yawFix = E) => {
+    let ok = 0;
+    const reasons = new Map<string, number>();
+    for (let i = 0; i < n; i++) {
+      const sim = new YardSim([CLIMB_X - 0.9 + rnd() * 0.1, 0, z + rnd() * 0.5], yawFix + deg(8) * rnd());
+      let eligible = false;
+      const seen = new Set<string>();
+      for (let k = 0; k < 60; k++) {
+        const t = sim.tick(it({ camYaw: sim.motor.yaw, moveZ: k < 30 ? 1 : 0, gait: 'walk', jump: k === 14 || k === 15 }));
+        if (t.state === 'air') {
+          const r = queryLedge(sim.yard, t.sole, t.yaw, sim.motor.collider);
+          if (r.ok) eligible = true;
+          else if (!/no wall/.test(r.reason)) seen.add(r.reason.replace(/[0-9.]+/g, '#'));
+        }
+      }
+      if (eligible) ok++;
+      else for (const k of seen) reasons.set(k, (reasons.get(k) ?? 0) + 1);
+    }
+    return { ok, reasons: [...reasons].map(([k, v]) => `${k}×${v}`).join(', ') };
+  };
+  const low = standQuery(LIPS.low.z);
+  rec('M05', 'M05-q-low', 'Reachable 1.80 m lip from standing (20 jittered attempts)', low.ok >= 19, '≥19/20 eligible', `${low.ok}/20 ${low.reasons}`);
+  const roofStand = standQuery(LIPS.roof.z);
+  rec('M05', 'M05-q-roof-stand', '2.60 m roof from standing is out of reach', roofStand.ok === 0, '0/20', `${roofStand.ok}/20 (${roofStand.reasons})`);
+  const roofJump = jumpQuery(LIPS.roof.z);
+  rec('M05', 'M05-q-roof-jump', '2.60 m open roof becomes eligible during a real jump', roofJump.ok >= 19, '≥19/20 eligible at some airborne tick', `${roofJump.ok}/20 ${roofJump.reasons}`);
+  const over = jumpQuery(LIPS.over.z);
+  rec('M05', 'M05-q-over', 'Overreach 3.40 m lip refused even at apex', over.ok === 0, '0/20', `${over.ok}/20 (${over.reasons})`);
+  const blocked = jumpQuery(LIPS.blocked.z);
+  rec('M05', 'M05-q-blocked', 'Blocked roof (no clearance behind lip) refused', blocked.ok === 0, '0/20', `${blocked.ok}/20 (${blocked.reasons})`);
+  const angled = standQuery(ANGLED.center[2]);
+  rec('M05', 'M05-q-angled', 'Angled edge (50° to approach) refused', angled.ok === 0, '0/20', `${angled.ok}/20 (${angled.reasons})`);
+  // Aligned approach to the angled wall (face normal points along local −X rotated 50°) should be eligible.
+  {
+    const sim = new YardSim([-6, 0, -6], E);
+    const c = Math.cos(ANGLED.rotY),
+      s = Math.sin(ANGLED.rotY);
+    const nrm = { x: -c, z: s }; // face outward normal
+    let ok = 0;
+    for (let i = 0; i < 20; i++) {
+      const off = 0.75 + rnd() * 0.04,
+        lat = rnd() * 0.6;
+      const face = { x: ANGLED.center[0] + -0.4 * c, z: ANGLED.center[2] - -0.4 * s };
+      const pos: Vec3 = [face.x + nrm.x * off + s * lat, CAPSULE.skin, face.z + nrm.z * off + c * lat];
+      const yaw = Math.atan2(-nrm.x, -nrm.z) + deg(10) * rnd();
+      if (queryLedge(sim.yard, pos, yaw, sim.motor.collider).ok) ok++;
+    }
+    rec('M05', 'M05-q-angled-aligned', 'Same angled edge, approached square-on: eligible', ok >= 19, '≥19/20', `${ok}/20`);
+  }
+  rec('M05', 'M05-catch', 'Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation', null, 'needs hang/mantle clips with baked pelvis curve + hand bones', 'UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3)');
+}
+
+// ═════ M06 / misc ═════
+rec('M06', 'M06-all', 'Ladder, rock chain, low vault, interrupted mantle, save while hanging', null, 'ladder_up/down, vault curve, mantle curves; save system (ticket E)', 'UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves');
+{
+  // Door leaf waits when blocked.
+  const sim = new YardSim([5.55, 0, -19.05], -E);
+  for (let i = 0; i < 3; i++) sim.tick(it({ camYaw: -E }));
+  const p0 = [...sim.t.sole] as Vec3;
+  sim.tick(it({ camYaw: -E, interact: true }));
+  let blockedSeen = false;
+  for (let i = 0; i < 120; i++) {
+    sim.tick(it({ camYaw: -E }));
+    blockedSeen ||= sim.yard.doors[0].blocked;
+  }
+  const yawStuck = sim.yard.doors[0].yaw;
+  const moved = dist(p0, sim.t.sole as Vec3);
+  sim.motor.teleport([3.5, 0, -19], E);
+  for (let i = 0; i < 120; i++) sim.tick(it());
+  const done = Math.abs(sim.yard.doors[0].yaw - sim.yard.doors[0].def.openYaw) < 1e-6;
+  rec('A0', 'A0-door', 'Hinged leaf waits while the capsule is in its swing, then completes', blockedSeen && moved < 0.001 && yawStuck < sim.yard.doors[0].def.openYaw && done, 'leaf stops, capsule not pushed, opens once clear', `blocked=${blockedSeen}, leaf held at ${f((yawStuck * 180) / Math.PI, 1)}°, capsule moved ${f(moved, 4)} m, completed=${done}`);
+}
+{
+  const sim = new YardSim([1.0, 0, 19], E);
+  let wadeIn = false;
+  for (let i = 0; i < 420; i++) {
+    const t = sim.tick(it({ moveZ: 1, gait: 'walk' }));
+    if (t.sole[0] > 3 && t.sole[0] < 7) wadeIn ||= t.wading;
+  }
+  const outAfter = !sim.t.wading && sim.t.sole[0] > 8;
+  rec('A0', 'A0-water', 'Shallow water 0.45 m raises wade flag, clears on exit (hysteresis)', wadeIn && outAfter, 'wading inside, not after exit', `wading inside=${wadeIn}; after exit=${!outAfter ? 'still wading' : 'clear'}`);
+  rec('A0', 'A0-swim', 'Swim on buoyancy threshold', null, 'buoyancy threshold + swim clips', 'UNVERIFIED: threshold not specified; no swim clips');
+}
+
+// ═════ report ═════
+const counts = results.reduce((a, r) => ((a[r.status] = (a[r.status] ?? 0) + 1), a), {} as Record<string, number>);
+let commit = 'uncommitted';
+try {
+  commit = execSync('git rev-parse --short HEAD').toString().trim() + (execSync('git status --porcelain').toString().trim() ? '+dirty' : '');
+} catch {}
+const env = { node: process.version, os: `${os.type()} ${os.release()} ${os.arch()}`, cpu: os.cpus()[0]?.model ?? '?', physicsHz: 1 / DT, commit, date: new Date().toISOString() };
+mkdirSync('evidence', { recursive: true });
+writeFileSync('evidence/test-report.json', JSON.stringify({ env, counts, results }, null, 2));
+const md = [
+  `# DESERTS OF ARABIA — A0 movement test report`,
+  ``,
+  `Commit \`${env.commit}\` · ${env.date} · Node ${env.node} · ${env.os} · ${env.cpu} · physics ${env.physicsHz} Hz (headless Rapier, no renderer)`,
+  ``,
+  `**${counts.PASS ?? 0} pass · ${counts.FAIL ?? 0} fail · ${counts.UNVERIFIED ?? 0} unverified**`,
+  ``,
+  `| Gate | ID | Test | Status | Expected | Observed | Replay |`,
+  `|---|---|---|---|---|---|---|`,
+  ...results.map((r) => `| ${r.gate} | ${r.id} | ${r.name} | ${r.status} | ${r.expected} | ${r.observed.replace(/\|/g, '/')} | ${r.replay ?? ''} |`),
+].join('\n');
+writeFileSync('evidence/test-report.md', md + '\n');
+for (const r of results) console.log(`${r.status.padEnd(10)} ${r.id.padEnd(22)} ${r.observed}`);
+console.log(counts);
+if (counts.FAIL) process.exitCode = 1;

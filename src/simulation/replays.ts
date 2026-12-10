@@ -1,0 +1,165 @@
+import { CLIMB_X, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
+import type { Replay } from './replay';
+
+const E = Math.PI / 2; // facing / camera yaw toward +X
+const W = -Math.PI / 2;
+const deg = (d: number) => (d * Math.PI) / 180;
+const rampRun = (a: number) => RAMP_RISE / Math.tan(deg(a));
+
+const fwd = (dur: number, gait: 'walk' | 'jog' | 'sprint' = 'jog', extra: Partial<Replay['segs'][0]> = {}) => ({ dur, move: [0, 1] as [number, number], gait, ...extra });
+const idle = (dur: number, extra: Partial<Replay['segs'][0]> = {}) => ({ dur, ...extra });
+
+export const REPLAYS: Replay[] = [];
+
+// M01: fixed-input 10 m runs on the level strip. Hold durations reach ~10 m before release.
+REPLAYS.push(
+  { id: 'm01_walk', title: 'M01 walk 10 m', start: { pos: [0, 0, 0], yaw: E }, camYaw: E, segs: [fwd(6.98, 'walk'), idle(1.0)] },
+  { id: 'm01_jog', title: 'M01 jog 10 m', start: { pos: [0, 0, 0], yaw: E }, camYaw: E, segs: [fwd(3.4, 'jog'), idle(1.0)] },
+  { id: 'm01_sprint', title: 'M01 sprint 10 m', start: { pos: [0, 0, 0], yaw: E }, camYaw: E, segs: [fwd(2.21, 'sprint'), idle(1.2)] },
+);
+
+// M03: steps at three headings (0°, ±30°), up then reverse back down.
+for (const s of STEPS) {
+  for (const h of [0, 30, -30]) {
+    REPLAYS.push({
+      id: `m03_${s.id}_h${h}`,
+      title: `M03 ${s.id} heading ${h}°`,
+      start: { pos: [1.8, 0, s.z], yaw: E - deg(h) },
+      camYaw: E - deg(h),
+      segs: [fwd(1.8, 'walk'), idle(0.3), { dur: 1.8, move: [0, -1], gait: 'walk' }, idle(0.4)],
+    });
+  }
+}
+REPLAYS.push({
+  id: 'm03_stair_narrow',
+  title: 'M03 marked stair 0.28 / tread 0.20 ×4',
+  start: { pos: [1.8, 0, NARROW_STAIR.z], yaw: E },
+  camYaw: E,
+  segs: [fwd(2.6, 'walk'), idle(0.3), { dur: 2.6, move: [0, -1], gait: 'walk' }, idle(0.4)],
+});
+
+// M03: ramps. Approach from flat; and stand mid-slope.
+for (const r of RAMPS) {
+  REPLAYS.push({ id: `m03_${r.id}_climb`, title: `M03 climb ${r.deg}°`, start: { pos: [1.5, 0, r.z], yaw: E }, camYaw: E, segs: [fwd(3.0, 'jog'), idle(0.5)] });
+  const run = rampRun(r.deg);
+  REPLAYS.push({
+    id: `m03_${r.id}_stand`,
+    title: `M03 stand on ${r.deg}°`,
+    start: { pos: [RAMP_X0 + run / 2, RAMP_RISE / 2 + 0.03, r.z], yaw: E },
+    camYaw: E,
+    segs: [idle(2.5)],
+  });
+}
+
+// M03: press into wall for 3 s, head-on and at 30°.
+REPLAYS.push(
+  { id: 'm03_wall_press', title: 'M03 press into wall 3 s', start: { pos: [15.5, 0, -1], yaw: E }, camYaw: E, segs: [fwd(4.0, 'jog')] },
+  { id: 'm03_wall_press_30', title: 'M03 press into wall at 30°', start: { pos: [15.5, 0, -1.5], yaw: E - deg(30) }, camYaw: E - deg(30), segs: [fwd(4.0, 'jog')] },
+);
+
+// M02: crouch through the low ceiling, release inside (stand must be refused), exit, stand.
+REPLAYS.push({
+  id: 'm02_crouch_tunnel',
+  title: 'M02 crouch under 1.40 m ceiling',
+  start: { pos: [TUNNEL.x0 - 1.4, 0, TUNNEL.z], yaw: E },
+  camYaw: E,
+  segs: [
+    { dur: 0.4, crouch: true },
+    { dur: 2.6, move: [0, 1], gait: 'walk', crouch: true, note: 'enter' },
+    { dur: 1.0, note: 'release C inside: stand refused' },
+    { dur: 2.6, move: [0, 1], gait: 'walk', note: 'exit; stands once clear' },
+    idle(0.6),
+  ],
+});
+
+// M02: jump spam — only one jump per ground contact; then jump & reverse.
+REPLAYS.push({
+  id: 'm02_jump_spam',
+  title: 'M02 jump spam, no double jump',
+  start: { pos: [-4, 0, -2], yaw: E },
+  camYaw: E,
+  segs: [
+    idle(0.2),
+    { dur: 0.05, jump: true },
+    idle(0.1),
+    { dur: 0.05, jump: true, note: 'in air: ignored' },
+    idle(0.1),
+    { dur: 0.05, jump: true, note: 'in air: ignored' },
+    idle(0.8),
+    { dur: 0.6, move: [0, 1], gait: 'jog' },
+    { dur: 0.05, move: [0, 1], gait: 'jog', jump: true },
+    { dur: 0.3, move: [0, -1], gait: 'jog', note: 'reverse in air (25% steer)' },
+    idle(1.2),
+  ],
+});
+
+// M02: precision-mode back and strafe speeds.
+REPLAYS.push({
+  id: 'm02_precision',
+  title: 'M02 precision back / strafe / turn 180',
+  start: { pos: [-6, 0, 6], yaw: E },
+  camYaw: E,
+  segs: [
+    { dur: 1.5, move: [0, -1], precision: true, note: 'back' },
+    { dur: 1.5, move: [1, 0], precision: true, note: 'strafe R' },
+    { dur: 1.5, move: [-1, 0], precision: true, note: 'strafe L' },
+    { dur: 1.2, move: [0, -1], gait: 'jog', note: 'free: turn 180' },
+    idle(0.6),
+  ],
+});
+
+// Door: open with E, walk through; jump under the 1.95 m lintel.
+REPLAYS.push({
+  id: 'm02_door_lintel',
+  title: 'Door open + jump under lintel',
+  start: { pos: [3.6, 0, -19], yaw: E },
+  camYaw: E,
+  segs: [{ dur: 0.1, interact: true }, idle(1.0), { dur: 1.0, move: [0, 1], gait: 'walk' }, idle(0.4, { note: 'under lintel' }), { dur: 0.05, jump: true, note: 'jump: head meets lintel' }, idle(1.0), { dur: 1.4, move: [0, 1], gait: 'walk' }, idle(0.4)],
+});
+
+// Showcase for capture: cuts between fixtures (teleports only at segment starts).
+REPLAYS.push({
+  id: 'showcase',
+  title: 'Yard showcase (capsule diagnostics)',
+  start: { pos: [-1, 0, 0], yaw: E },
+  camYaw: E + deg(25),
+  camPitch: 0.3,
+  segs: [
+    { dur: 3.6, move: [0, 1], gait: 'jog', note: 'strip' },
+    idle(0.4),
+    { dur: 0.1, teleport: { pos: [1.4, 0, 8], yaw: E }, camYaw: E + deg(30) },
+    { dur: 2.2, move: [0, 1], gait: 'walk', note: 'step 0.28 passes' },
+    { dur: 0.1, teleport: { pos: [1.4, 0, 11], yaw: E }, camYaw: E + deg(30) },
+    { dur: 2.0, move: [0, 1], gait: 'walk', note: 'step 0.36 rejected' },
+    { dur: 0.1, teleport: { pos: [1.0, 0, -5], yaw: E }, camYaw: E - deg(35) },
+    { dur: 2.6, move: [0, 1], gait: 'jog', note: 'ramp 30 climbs' },
+    { dur: 0.1, teleport: { pos: [RAMP_X0 + rampRun(52) * 0.75, RAMP_RISE * 0.75 + 0.03, -11], yaw: W }, camYaw: E - deg(40) },
+    idle(1.6, { note: 'ramp 52 slides' }),
+    { dur: 0.1, teleport: { pos: [1.2, 0, TUNNEL.z], yaw: E }, camYaw: E + deg(30) },
+    { dur: 0.3, crouch: true },
+    { dur: 2.6, move: [0, 1], gait: 'walk', crouch: true, note: 'crouch tunnel' },
+    { dur: 0.6, note: 'stand refused' },
+    { dur: 2.8, move: [0, 1], gait: 'walk' },
+    { dur: 0.1, teleport: { pos: [3.6, 0, -19], yaw: E }, camYaw: E + deg(30) },
+    { dur: 0.1, interact: true },
+    idle(0.9),
+    { dur: 1.0, move: [0, 1], gait: 'walk' },
+    idle(0.3),
+    { dur: 0.05, jump: true, note: 'head meets lintel' },
+    idle(0.9),
+    { dur: 1.3, move: [0, 1], gait: 'walk' },
+    { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.roof.z], yaw: E }, camYaw: E + deg(40) },
+    { dur: 0.9, move: [0, 1], gait: 'walk' },
+    { dur: 0.05, jump: true, note: 'ledge query on jump' },
+    idle(1.2),
+    { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.over.z], yaw: E }, camYaw: E + deg(40) },
+    { dur: 0.9, move: [0, 1], gait: 'walk' },
+    { dur: 0.05, jump: true, note: 'overreach refused' },
+    idle(1.2),
+    { dur: 0.1, teleport: { pos: [15.6, 0, -0.6], yaw: E }, camYaw: E + deg(20) },
+    { dur: 2.0, move: [0, 1], gait: 'jog', note: 'wall press' },
+    idle(0.4),
+  ],
+});
+
+export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

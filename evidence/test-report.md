@@ -1,0 +1,59 @@
+# DESERTS OF ARABIA — A0 movement test report
+
+Commit `90a6d7f+dirty` · 2026-12-10T10:13:13.354Z · Node v22.23.5 · Linux 6.18.44-fc-v1478 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
+
+**45 pass · 0 fail · 6 unverified**
+
+| Gate | ID | Test | Status | Expected | Observed | Replay |
+|---|---|---|---|---|---|---|
+| A0 | A0-01 | Deterministic replay (bitwise identical trace, two runs) | PASS | identical per-tick positions | 264 ticks, identical=true | m01_jog |
+| A0 | A0-02 | Catch-up clamp ≤4 ticks/frame; 10 s resume backlog discarded | PASS | frame(0.2 s)=4 ticks, frame(10 s)=1 tick | frame(0.2)=4, frame(10)=1, discarded=10.12 s |  |
+| A0 | A0-03 | Blur mid-jump: input cleared, sim paused, capsule lands and stays on course | PASS | 0 ticks while paused; lands; stops; no extra jump | paused ticks=0; airborne at blur y=0.786; end y=0.015 state=ground; final speed=0.000; jumps=1 |  |
+| A0 | A0-04 | Suspended tab (30 s frame, no blur): no catch-up teleport | PASS | ≤ one tick of travel (0.052 m) | travel in resume frame = 0.052 m |  |
+| M01 | M01-walk | Fixed-input walk: capsule endpoints at 30/60/120 fps | PASS | endpoint spread ≤ 0.10 m | ends 30fps x=10.053, 60fps x=10.053, 120fps x=10.053; spread 0.000 m | m01_walk |
+| M01 | M01-walk-speed | walk: steady speed and no oscillation | PASS | 1.45 m/s, σ < 0.01 | mean 1.450 m/s, σ 0.0007 | m01_walk |
+| M01 | M01-jog | Fixed-input jog: capsule endpoints at 30/60/120 fps | PASS | endpoint spread ≤ 0.10 m | ends 30fps x=10.293, 60fps x=10.293, 120fps x=10.293; spread 0.000 m | m01_jog |
+| M01 | M01-jog-speed | jog: steady speed and no oscillation | PASS | 3.1 m/s, σ < 0.01 | mean 3.098 m/s, σ 0.0067 | m01_jog |
+| M01 | M01-sprint | Fixed-input sprint: capsule endpoints at 30/60/120 fps | PASS | endpoint spread ≤ 0.10 m | ends 30fps x=10.933, 60fps x=10.933, 120fps x=10.933; spread 0.000 m | m01_sprint |
+| M01 | M01-sprint-speed | sprint: steady speed and no oscillation | PASS | 5.2 m/s, σ < 0.01 | mean 5.199 m/s, σ 0.0053 | m01_sprint |
+| M01 | M01-live-walk | walk, frame-sampled live input at 30/60/120 fps (informative) | PASS | ≤ one 30 fps frame of travel (0.058 m) | spread 0.024 m | m01_walk |
+| M01 | M01-live-jog | jog, frame-sampled live input at 30/60/120 fps (informative) | PASS | ≤ one 30 fps frame of travel (0.113 m) | spread 0.000 m | m01_jog |
+| M01 | M01-live-sprint | sprint, frame-sampled live input at 30/60/120 fps (informative) | PASS | ≤ one 30 fps frame of travel (0.183 m) | spread 0.087 m | m01_sprint |
+| M01 | M01-jitter | Fixed-step playback with jittered frame times (30–144 fps) | PASS | identical to 60 fps run | Δ 0.000000 m | m01_jog |
+| M01 | M01-feet | Planted-foot drift ≤0.04 m, no mirrored knee | UNVERIFIED | needs rig + contact-tagged gait clips | UNVERIFIED: no skinned courier or clips supplied (A1 open) |  |
+| M02 | M02-crouch | Crouch under 1.40 m ceiling; stand refused inside; stands after exit | PASS | capsule top ≤ 1.40 inside; stand refused; stands outside | max top inside 1.179 m; refused=true; standing at end=true | m02_crouch_tunnel |
+| M02 | M02-sole | Sole height when settled (crouch resize keeps soles in place) | PASS | |sole − floor| ≤ 0.03 m | max deviation 0.0042 m (skin 0.015) | m02_crouch_tunnel |
+| M02 | M02-nodouble | Repeated jump presses in air: one jump only | PASS | 1 jump per ground contact (2 in script) | jumps before first landing=1, total=2 | m02_jump_spam |
+| M02 | M02-apex | Jump apex | PASS | ≈0.858 m (5.4²/2·17) | 0.858 m | m02_jump_spam |
+| M02 | M02-coyote | Coyote 80 ms: jump 50 ms after leaving edge; refused at 150 ms | PASS | 50 ms → jump; 150 ms → none | 50 ms jumps=1; 150 ms jumps=0 |  |
+| M02 | M02-buffer | Jump buffer 100 ms: press 83 ms before landing jumps; 200 ms does not | PASS | 83 ms → 2 jumps; 200 ms → 1 | 83 ms → 2; 200 ms → 1 (landing tick 37) |  |
+| M02 | M02-precision | Precision mode back / strafe speeds, facing held | PASS | back 1.1, strafe 1.35 m/s | back 1.100, strafe R 1.348, L 1.349 | m02_precision |
+| M02 | M02-turn | Free-mode 180° turn respects 480°/s cap | PASS | peak ≤ 480°/s, ends facing −X | peak 480.0°/s, final yaw -90.0° | m02_precision |
+| M02 | M02-lintel | Door: open with E, jump under 1.95 m lintel, walk through | PASS | head ≤ 1.95 m, ceiling contact, passes door | max head 1.935 m; ceiling hit=true; through=true | m02_door_lintel |
+| M02 | M02-pose | No bind-pose pop or hyperextended leg | UNVERIFIED | needs rig + clips | UNVERIFIED: no rig (A1 open) |  |
+| M03 | M03-step_018 | Step 0.18 m at 0°/±30° and reverse | PASS | climbs to 0.18, walks back down | 0°: top 0.181, reverse ends y=-0.000; 30°: top 0.181, reverse ends y=-0.000; -30°: top 0.181, reverse ends y=-0.000 | m03_step_018_h0 |
+| M03 | M03-step_028 | Step 0.28 m at 0°/±30° and reverse | PASS | climbs to 0.28, walks back down | 0°: top 0.281, reverse ends y=-0.000; 30°: top 0.282, reverse ends y=-0.000; -30°: top 0.280, reverse ends y=-0.000 | m03_step_028_h0 |
+| M03 | M03-step_036 | Step 0.36 m at 0°/±30° and reverse | PASS | rejected: no rise, stops at riser | 0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.715; -30°: top 0.002, max x 2.712 | m03_step_036_h0 |
+| M03 | M03-stair | Marked stair: 4 × 0.28 m risers, 0.20 m tread | PASS | reaches 1.12 m, walks back down | top 1.121 m, end y -0.000 | m03_stair_narrow |
+| M03 | M03-ramp-climb | 30° climbable; 44° and 52° not climbable | PASS | 30° reaches 2.0 m; 44°/52° gain < 0.10 m | 30° 2.003; 44° 0.011; 52° 0.009 | m03_ramp_30_climb |
+| M03 | M03-ramp-stand | Stand still: 30° stable, 44° stable (no slide below 48°), 52° slides | PASS | 30°/44° drift < 0.02 m; 52° slides down | 30° drift 0.0104; 44° drift 0.0119; 52° descended 1.029 m | m03_ramp_52_stand |
+| M03 | M03-wall_press | Press into wall head-on for 3 s | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.024 m/s | m03_wall_press |
+| M03 | M03-wall_press_30 | Press into wall at 30° for 3 s (slides into corner) | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0004 m; max rise 0.0031; resolved speed last 1 s ≤ 0.025 m/s | m03_wall_press_30 |
+| M04 | M04-wall | Camera wall: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.434 m (hit wall_press); LOS blocked=false; eye inside=false |  |
+| M04 | M04-corner | Camera corner: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.476 m (hit wall_press); LOS blocked=false; eye inside=false |  |
+| M04 | M04-eave | Camera eave: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.367 m (hit eave_house); LOS blocked=false; eye inside=false |  |
+| M04 | M04-doorway | Camera doorway: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.421 m (hit doorwall_n); LOS blocked=false; eye inside=false |  |
+| M04 | M04-recover | Camera eases back out after leaving the wall | PASS | ≥97% arm within 0.22 s | 0.150 s |  |
+| M04 | M04-ui150 | Repeat at 150% UI; HUD does not obscure landing | UNVERIFIED | manual check in browser at 150% zoom | UNVERIFIED: needs human visual review on target display |  |
+| M05 | M05-q-low | Reachable 1.80 m lip from standing (20 jittered attempts) | PASS | ≥19/20 eligible | 20/20  |  |
+| M05 | M05-q-roof-stand | 2.60 m roof from standing is out of reach | PASS | 0/20 | 0/20 (lip # m > # m reach×20) |  |
+| M05 | M05-q-roof-jump | 2.60 m open roof becomes eligible during a real jump | PASS | ≥19/20 eligible at some airborne tick | 20/20  |  |
+| M05 | M05-q-over | Overreach 3.40 m lip refused even at apex | PASS | 0/20 | 0/20 (top above reach (probe started inside)×20, lip # m > # m reach×20) |  |
+| M05 | M05-q-blocked | Blocked roof (no clearance behind lip) refused | PASS | 0/20 | 0/20 (lip # m > # m reach×20, no clearance behind lip (roof_blocker)×20) |  |
+| M05 | M05-q-angled | Angled edge (50° to approach) refused | PASS | 0/20 | 0/20 (facing #° > #°×20) |  |
+| M05 | M05-q-angled-aligned | Same angled edge, approached square-on: eligible | PASS | ≥19/20 | 20/20 |  |
+| M05 | M05-catch | Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation | UNVERIFIED | needs hang/mantle clips with baked pelvis curve + hand bones | UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3) |  |
+| M06 | M06-all | Ladder, rock chain, low vault, interrupted mantle, save while hanging | UNVERIFIED | ladder_up/down, vault curve, mantle curves; save system (ticket E) | UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves |  |
+| A0 | A0-door | Hinged leaf waits while the capsule is in its swing, then completes | PASS | leaf stops, capsule not pushed, opens once clear | blocked=true, leaf held at 24.0°, capsule moved 0.0001 m, completed=true |  |
+| A0 | A0-water | Shallow water 0.45 m raises wade flag, clears on exit (hysteresis) | PASS | wading inside, not after exit | wading inside=true; after exit=clear |  |
+| A0 | A0-swim | Swim on buoyancy threshold | UNVERIFIED | buoyancy threshold + swim clips | UNVERIFIED: threshold not specified; no swim clips |  |
