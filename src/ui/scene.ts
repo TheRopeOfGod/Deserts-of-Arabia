@@ -140,6 +140,7 @@ export class YardScene {
 
     for (const f of fixtures as Fixture[]) {
       if (f.kind === 'box') {
+        if (f.tag === 'boundary') continue; // invisible world edge
         const [hx, hy, hz] = f.half;
         const g = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
         metricBoxUV(g, hx * 2, hy * 2, hz * 2);

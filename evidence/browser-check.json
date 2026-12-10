@@ -1,16 +1,16 @@
 {
-  "base": "http://127.0.0.1:51419/studio/builds/deserts-of-arabia/a0/",
+  "base": "http://127.0.0.1:58799/studio/builds/deserts-of-arabia/a0/",
   "chrome": "158.0.8127.107",
   "checks": [
     {
       "name": "nested base path load: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 14\u219254; failed requests []"
+      "observed": "ticks 17\u219261; failed requests []"
     },
     {
       "name": "nested base path reload: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 13\u219253; failed requests []"
+      "observed": "ticks 13\u219257; failed requests []"
     },
     {
       "name": "no console errors after load/reload",
@@ -64,11 +64,11 @@
     }
   ],
   "webgl": {
-    "frame": 16,
-    "calls": 125,
-    "triangles": 10042,
+    "frame": 17,
+    "calls": 124,
+    "triangles": 10040,
     "points": 0,
-    "lines": 554,
+    "lines": 602,
     "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
   }
 }

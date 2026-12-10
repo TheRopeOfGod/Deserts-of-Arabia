@@ -39,7 +39,7 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 | 3 | Interpolated render; no renderer or bone moves the capsule | prev/current sole + yaw are lerped by the accumulator alpha; render code only reads physics state |
 | 7 | Read-only debug overlay: ground normal, actual speed, clip/phase, foot drift, capsule, camera casts | HUD + F1 overlay: Rapier collider wireframes, ground-normal ray, camera cast line, ledge hands and lip. Clip/phase and foot drift show "n/a: A1 open". |
 
-## Test results (`evidence/test-report.md`): 56 pass · 0 fail · 7 unverified (see the addendum for the climbing tests)
+## Test results (`evidence/test-report.md`): 65 pass · 0 fail · 7 unverified (see the addenda for the climbing tests)
 
 **Passing (capsule level):**
 - **A0:** deterministic replay, bitwise identical. Catch-up clamp and resume-backlog discard. Blur mid-jump lands safely with no extra jump. A 30 s suspended frame causes no catch-up teleport. Door leaf waits while blocked. Wade flag with hysteresis.
@@ -81,6 +81,32 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 **Still unverified:** the visual quality of the climbing (needs Sami's clips), rock-chain climbing, and save-while-hanging (ticket E).
 
 **Fix found along the way:** Rapier could autostep 0.28 m with no horizontal input, which happened when standing up beside a wall after a drop. Autostep is now only allowed while the character is trying to move horizontally.
+
+## Addendum 2: Shift+W climb assist and free climb (requested 2026-12-10)
+
+**Hold Shift+W into anything climbable:**
+- **Ladders, the 1.80 m lip, rails:** used automatically, no Space needed.
+- **Any other wall:** grabbed for free climbing. W/S moves up and down, A/D sideways, C lets go.
+- **Top of a wall:** with W held, he pulls himself up automatically when there's room to stand.
+- **Waist-high obstacles (0.3–1.3 m):** stepped up onto.
+- Space keeps working as before.
+
+**Design change from the brief:** the brief allowed climbing only on authored anchors and holds. Free climb is switched by `PATHS.freeClimb` in `src/traversal/traversal.ts`; set it to `false` to restore the brief's rule.
+
+**Safety rules kept:**
+- Every move is a swept capsule.
+- Pull-ups need a clear path and room to stand; under an overhang (the eave) he stays on the wall instead.
+- Doors, the ladder box and the invisible world boundary can't be wall-climbed.
+- After letting go there's a 0.5 s pause before he can re-grab.
+
+**Fixed along the way:**
+- A grab could stand him up from a crouch with no headroom, overlapping the eave. Grabs now check headroom first.
+- The world had no edge, so sprinting far enough fell off it. Invisible boundary walls now stop him, and a safety net respawns anything that falls below the world.
+- The test rock's shelves were narrower than a body. They're widened, which gives a level rule: **shelves need ≥ ~0.6 m depth to stand on.**
+
+**Tests:** 9 new tests, all passing — roof, 3.40 m wall, low lip, ladder, rail, full rock, eave overhang, blocked roof, let go / open ground — with no Space pressed and zero penetrating ticks. Total: **65 pass · 0 fail · 7 unverified.**
+
+Clip: `evidence/clips/freeclimb_shiftw.mp4`.
 
 ## Findings and decisions to review
 

@@ -4,19 +4,19 @@ transforming...
 rendering chunks...
 computing gzip size...
 dist/review.html                                   1.92 kB │ gzip:     0.80 kB
-dist/index.html                                    2.36 kB │ gzip:     1.12 kB
+dist/index.html                                    2.46 kB │ gzip:     1.16 kB
 dist/assets/Title_Lockup-CWKbc3wN.svg              6.65 kB │ gzip:     2.54 kB
 dist/assets/Chalk_Plaster-D3vjVyms.png           165.79 kB
 dist/assets/Messenger_Turnaround-CDUAOjQv.png  2,356.41 kB
 dist/assets/Sami-CPFfKdzK.glb                  5,844.74 kB
 dist/assets/style-DbWg4XPZ.css                     1.32 kB │ gzip:     0.64 kB
-dist/assets/review-By9mSnu3.js                    73.81 kB │ gzip:    21.07 kB │ map:   341.81 kB
-dist/assets/style-BklMRqA8.js                    616.21 kB │ gzip:   156.28 kB │ map: 3,032.80 kB
-dist/assets/yard-BOgxwE8i.js                   4,380.43 kB │ gzip: 1,686.78 kB │ map: 4,751.84 kB
+dist/assets/review-BuBrNy4z.js                    73.81 kB │ gzip:    21.07 kB │ map:   341.81 kB
+dist/assets/style-Cidf47SS.js                    616.47 kB │ gzip:   156.37 kB │ map: 3,033.78 kB
+dist/assets/yard-LNinM3_x.js                   4,386.36 kB │ gzip: 1,688.53 kB │ map: 4,772.61 kB
 
 [plugin builtin:vite-reporter] 
 (!) Some chunks are larger than 4000 kB after minification. Consider:
 - Using dynamic import() to code-split the application
 - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
 - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
-✓ built in 441ms
+✓ built in 424ms

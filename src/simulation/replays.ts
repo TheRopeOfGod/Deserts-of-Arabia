@@ -209,4 +209,25 @@ REPLAYS.push({
   });
 }
 
+// Free climb with Shift+W only (no Space): 3.40 m wall with a sideways traverse, then the rock.
+{
+  const c = E + deg(40);
+  REPLAYS.push({
+    id: 'freeclimb_showcase',
+    title: 'Free climb: hold Shift+W (3.40 m wall, sideways, rock)',
+    start: { pos: [CLIMB_X - 3, 0, LIPS.over.z - 0.4], yaw: E },
+    camYaw: c,
+    camPitch: 0.22,
+    segs: [
+      { dur: 1.6, move: toward(E, c), gait: 'sprint', note: 'Shift+W: run in, grab, climb' },
+      { dur: 0.7, move: [0.95, 0], gait: 'sprint', note: 'D: sideways on the wall', camYaw: c },
+      { dur: 2.1, move: [0, 1], gait: 'sprint', note: 'W: up and over the top' },
+      idle(0.8),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 3, 0, -16], yaw: E }, camYaw: E + deg(35) },
+      { dur: 4.6, move: toward(E, E + deg(35)), gait: 'sprint', note: 'rough rock: same keys' },
+      idle(0.8),
+    ],
+  });
+}
+
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

@@ -6,7 +6,7 @@ import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world'
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault';
+export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb';
 
 export interface MotorTelemetry {
   tick: number;

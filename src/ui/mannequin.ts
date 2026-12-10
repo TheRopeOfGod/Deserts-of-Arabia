@@ -101,7 +101,7 @@ export class Mannequin {
     const speed = t.actualSpeed;
     const crouch = t.crouched;
     const state = t.state;
-    const climbing = state === 'hang' || state === 'reach' || state === 'mantle' || state === 'ladder' || state === 'vault';
+    const climbing = state === 'hang' || state === 'reach' || state === 'mantle' || state === 'ladder' || state === 'vault' || state === 'wallclimb';
 
     // ── pelvis and torso ──
     const cycle = Math.min(3.2, Math.max(1.2, 0.9 + 0.42 * speed)); // stride per full cycle (m)
@@ -122,7 +122,7 @@ export class Mannequin {
       pelvisY = 0.6;
       lean = 0.4;
     }
-    if (state === 'ladder') {
+    if (state === 'ladder' || state === 'wallclimb') {
       pelvisY = PELVIS_H - 0.05;
       lean = 0.05;
     }
@@ -157,6 +157,7 @@ export class Mannequin {
       } else if (state === 'hang' || state === 'reach') foot = V3(side * 0.12, 0.08, 0.12);
       else if (state === 'mantle') foot = V3(side * 0.14, 0.32, 0.18 * (1 - t.actionT));
       else if (state === 'vault') foot = V3(side * 0.25, 0.3, 0.1);
+      else if (state === 'wallclimb') foot = V3(side * 0.13, 0.12 + (i ? 0.18 : 0) * (0.5 + 0.5 * Math.sin(sole.y * 10)), 0.12);
       else if (state === 'ladder') {
         const rungY = 0.3;
         const local = Math.ceil(sole.y / rungY) * rungY - sole.y;
@@ -180,7 +181,7 @@ export class Mannequin {
       const shoulder = chestTop.clone().add(right.clone().multiplyScalar(side * SHOULDER_W)).add(up.clone().multiplyScalar(-0.06));
       let hand: V;
       let pole = V3(side * 0.3, -0.3, -1);
-      const anchored = t.hands && (state === 'hang' || state === 'reach' || state === 'ladder' || (state === 'mantle' && t.actionT < 0.75));
+      const anchored = t.hands && (state === 'hang' || state === 'reach' || state === 'ladder' || state === 'wallclimb' || (state === 'mantle' && t.actionT < 0.75));
       if (anchored) {
         // Hands locked to the anchor/rung points in world space (L takes the anchor end on its side).
         const h0 = toLocal(V3(...t.hands![0])),

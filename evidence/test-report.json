@@ -4,11 +4,11 @@
     "os": "Linux 6.18.44-fc-v1478 x64",
     "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "physicsHz": 60,
-    "commit": "f8e47b2+dirty",
-    "date": "2026-12-10T14:49:12.627Z"
+    "commit": "6322d9b+dirty",
+    "date": "2026-12-10T15:06:32.936Z"
   },
   "counts": {
-    "PASS": 56,
+    "PASS": 65,
     "UNVERIFIED": 7
   },
   "results": [
@@ -254,7 +254,7 @@
       "name": "Step 0.36 m at 0°/±30° and reverse",
       "status": "PASS",
       "expected": "rejected: no rise, stops at riser",
-      "observed": "0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.715; -30°: top 0.002, max x 2.712",
+      "observed": "0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.716; -30°: top 0.002, max x 2.712",
       "replay": "m03_step_036_h0"
     },
     {
@@ -495,6 +495,78 @@
       "observed": "end x 27.046; air→ground→vault→ground; penetrating 0"
     },
     {
+      "gate": "M06",
+      "id": "M06-sw-roof",
+      "name": "Shift+W into 2.60 m roof: grab wall, climb, pull up (no Space)",
+      "status": "PASS",
+      "expected": "reaches roof top; no penetration; no jump pressed",
+      "observed": "max y 2.645; end y 0.015; penetrating 0; ground→reach→wallclimb→mantle→ground→air→ground"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-over",
+      "name": "Shift+W into 3.40 m wall (unreachable by jump): free-climbs to top",
+      "status": "PASS",
+      "expected": "reaches 3.40 m top; no penetration; no jump pressed",
+      "observed": "max y 3.445; end y 0.013; penetrating 0; air→ground→reach→wallclimb→mantle→ground→air→ground"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-low",
+      "name": "Shift+W into 1.80 m lip: mantle_low",
+      "status": "PASS",
+      "expected": "reaches 1.80 m top; no penetration; no jump pressed",
+      "observed": "max y 1.845; end y 1.610; penetrating 0; ground→mantle→ground→air"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-ladder",
+      "name": "Shift+W into ladder: grabs, climbs, exits on top",
+      "status": "PASS",
+      "expected": "reaches 4.0 m top; no penetration; no jump pressed",
+      "observed": "max y 4.045; end y 0.022; penetrating 0; ground→ladder→mantle→ground→air→ground"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-rail",
+      "name": "Shift+W into rail: vaults",
+      "status": "PASS",
+      "expected": "vault; no penetration; no jump pressed",
+      "observed": "max y 0.815; end y 0.017; penetrating 0; air→ground→vault→ground"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-rock",
+      "name": "Shift+W into rough rock: wall → shelf → step-ups to the top",
+      "status": "PASS",
+      "expected": "reaches the 3.8 m top; no penetration; no jump pressed",
+      "observed": "max y 3.845; end y 0.015; penetrating 0; air→ground→reach→mantle→ground→mantle→ground→mantle→ground→air→ground"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-eave",
+      "name": "Shift+W under 1 m eave overhang: stays on wall, never pulls up through the roof",
+      "status": "PASS",
+      "expected": "on wall below the eave; no penetration; no jump pressed",
+      "observed": "max y 0.570; end y 0.570; penetrating 0; air→ground→reach→wallclimb"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-blocked",
+      "name": "Shift+W at blocked roof: no pull-up into the blocker",
+      "status": "PASS",
+      "expected": "stays on wall below lip; no penetration; no jump pressed",
+      "observed": "max y 1.410; end y 1.410; penetrating 0; ground→reach→wallclimb"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-sw-letgo",
+      "name": "C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs",
+      "status": "PASS",
+      "expected": "falls off wall; open ground: no climb",
+      "observed": "after C: air→ground→reach→wallclimb; open ground states air→ground"
+    },
+    {
       "gate": "M05",
       "id": "M05-visual",
       "name": "Catch/hang/mantle with authored clips: hand bones planted, no root snap",
@@ -505,10 +577,10 @@
     {
       "gate": "M06",
       "id": "M06-rock",
-      "name": "Rough rock hold chain",
+      "name": "Rough rock hold chain with hand-contact clips",
       "status": "UNVERIFIED",
       "expected": "hold-contact clips",
-      "observed": "UNVERIFIED: holds authored in the yard; chain climbing not implemented"
+      "observed": "UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips"
     },
     {
       "gate": "M06",

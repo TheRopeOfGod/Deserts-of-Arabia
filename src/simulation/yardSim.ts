@@ -61,6 +61,12 @@ export class YardSim {
       this.traversal.post(t);
     }
     this.yard.world.step();
+    if (t.sole[1] < -10) {
+      // Safety net: anything below the world respawns at the spawn point.
+      this.events.push(`respawn:fell@${this.motor.tick}`);
+      this.teleport(SPAWN.pos, SPAWN.yaw);
+      this.yard.world.step();
+    }
     return t;
   }
 

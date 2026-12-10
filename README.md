@@ -21,6 +21,7 @@ Click the view to capture the mouse. Input clears and the simulation pauses when
 | URL query | What it shows |
 |---|---|
 | `?replay=showcase&loop=1` | Tour of the fixtures |
+| `?replay=freeclimb_showcase&loop=1` | Free climb with Shift+W only: 3.40 m wall, sideways, rock |
 | `?replay=climb_showcase&loop=1` | Provisional climbing: lip, roof hang/pull-up, drop, refusals, ladder, vault |
 | `?replay=m01_jog` (`m01_walk`, `m01_sprint`) | 10 m fixed-input runs on the strip |
 | `?replay=m01_jog&fps=30` (or `60`, `120`) | Same replay at a capped display rate; physics stays 60 Hz |
@@ -36,7 +37,7 @@ The full list is in the in-game Replay menu and in `src/simulation/replays.ts`. 
 
 ### Controls (remappable with F2; crouch can be toggle or hold)
 
-**Climb (provisional):** Space at the 1.80 m wall · jump at the 2.60 m roof to catch → Space/W up, C let go · Space at the ladder, then W/S · Space while running at the rail to vault. M switches between the mannequin and the capsule.
+**Climb (provisional):** **hold Shift+W into any wall** to climb it (W/S up/down, A/D sideways, C let go; pulls up at the top). Also: Space at the 1.80 m wall · jump at the 2.60 m roof to catch → Space/W up, C let go · Space at the ladder, then W/S · Space while running at the rail to vault. M switches between the mannequin and the capsule.
 
 WASD move (camera-relative) · mouse orbit · Shift sprint · Q walk toggle · Space jump · C crouch · E door · RMB hold / V toggle: precision (face the camera focus, back/strafe speeds) · F1 collision overlay · F3 HUD · 1 / 2 follow / side camera · R respawn
 

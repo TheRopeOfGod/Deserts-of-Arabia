@@ -1,8 +1,8 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `f8e47b2+dirty` · 2026-12-10T14:49:12.627Z · Node v22.23.5 · Linux 6.18.44-fc-v1478 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `6322d9b+dirty` · 2026-12-10T15:06:32.936Z · Node v22.23.5 · Linux 6.18.44-fc-v1478 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
 
-**56 pass · 0 fail · 7 unverified**
+**65 pass · 0 fail · 7 unverified**
 
 | Gate | ID | Test | Status | Expected | Observed | Replay |
 |---|---|---|---|---|---|---|
@@ -33,7 +33,7 @@ Commit `f8e47b2+dirty` · 2026-12-10T14:49:12.627Z · Node v22.23.5 · Linux 6.1
 | M02 | M02-pose | No bind-pose pop or hyperextended leg | UNVERIFIED | needs rig + clips | UNVERIFIED: no rig (A1 open) |  |
 | M03 | M03-step_018 | Step 0.18 m at 0°/±30° and reverse | PASS | climbs to 0.18, walks back down | 0°: top 0.181, reverse ends y=-0.000; 30°: top 0.181, reverse ends y=-0.000; -30°: top 0.181, reverse ends y=-0.000 | m03_step_018_h0 |
 | M03 | M03-step_028 | Step 0.28 m at 0°/±30° and reverse | PASS | climbs to 0.28, walks back down | 0°: top 0.281, reverse ends y=-0.000; 30°: top 0.282, reverse ends y=-0.000; -30°: top 0.280, reverse ends y=-0.000 | m03_step_028_h0 |
-| M03 | M03-step_036 | Step 0.36 m at 0°/±30° and reverse | PASS | rejected: no rise, stops at riser | 0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.715; -30°: top 0.002, max x 2.712 | m03_step_036_h0 |
+| M03 | M03-step_036 | Step 0.36 m at 0°/±30° and reverse | PASS | rejected: no rise, stops at riser | 0°: top 0.003, max x 2.705; 30°: top 0.014, max x 2.716; -30°: top 0.002, max x 2.712 | m03_step_036_h0 |
 | M03 | M03-stair | Marked stair: 4 × 0.28 m risers, 0.20 m tread | PASS | reaches 1.12 m, walks back down | top 1.121 m, end y -0.000 | m03_stair_narrow |
 | M03 | M03-ramp-climb | 30° climbable; 44° and 52° not climbable | PASS | 30° reaches 2.0 m; 44°/52° gain < 0.10 m | 30° 2.003; 44° 0.011; 52° 0.009 | m03_ramp_30_climb |
 | M03 | M03-ramp-stand | Stand still: 30° stable, 44° stable (no slide below 48°), 52° slides | PASS | 30°/44° drift < 0.02 m; 52° slides down | 30° drift 0.0104; 44° drift 0.0119; 52° descended 1.029 m | m03_ramp_52_stand |
@@ -63,8 +63,17 @@ Commit `f8e47b2+dirty` · 2026-12-10T14:49:12.627Z · Node v22.23.5 · Linux 6.1
 | M06 | M06-interrupt | Interrupt mantle with a blocker appearing mid-action (20×) | PASS | 20/20 interrupted; all end in valid hang or safe ground, never inside geometry | 20/20 interrupted, 20/20 safe; outcomes ground×20 |  |
 | M06 | M06-ladder | Ladder: Space attaches; climb to top exits onto roof; climb down exits at bottom | PASS | top at 4.0 m; back on ground; no penetration | top end y 4.015; bottom end y 0.015; max step 0.095; penetrating 0 |  |
 | M06 | M06-vault | Low vault over 0.75 m rail while running (clear takeoff/top/landing swept) | PASS | lands beyond rail, no penetration | end x 27.046; air→ground→vault→ground; penetrating 0 |  |
+| M06 | M06-sw-roof | Shift+W into 2.60 m roof: grab wall, climb, pull up (no Space) | PASS | reaches roof top; no penetration; no jump pressed | max y 2.645; end y 0.015; penetrating 0; ground→reach→wallclimb→mantle→ground→air→ground |  |
+| M06 | M06-sw-over | Shift+W into 3.40 m wall (unreachable by jump): free-climbs to top | PASS | reaches 3.40 m top; no penetration; no jump pressed | max y 3.445; end y 0.013; penetrating 0; air→ground→reach→wallclimb→mantle→ground→air→ground |  |
+| M06 | M06-sw-low | Shift+W into 1.80 m lip: mantle_low | PASS | reaches 1.80 m top; no penetration; no jump pressed | max y 1.845; end y 1.610; penetrating 0; ground→mantle→ground→air |  |
+| M06 | M06-sw-ladder | Shift+W into ladder: grabs, climbs, exits on top | PASS | reaches 4.0 m top; no penetration; no jump pressed | max y 4.045; end y 0.022; penetrating 0; ground→ladder→mantle→ground→air→ground |  |
+| M06 | M06-sw-rail | Shift+W into rail: vaults | PASS | vault; no penetration; no jump pressed | max y 0.815; end y 0.017; penetrating 0; air→ground→vault→ground |  |
+| M06 | M06-sw-rock | Shift+W into rough rock: wall → shelf → step-ups to the top | PASS | reaches the 3.8 m top; no penetration; no jump pressed | max y 3.845; end y 0.015; penetrating 0; air→ground→reach→mantle→ground→mantle→ground→mantle→ground→air→ground |  |
+| M06 | M06-sw-eave | Shift+W under 1 m eave overhang: stays on wall, never pulls up through the roof | PASS | on wall below the eave; no penetration; no jump pressed | max y 0.570; end y 0.570; penetrating 0; air→ground→reach→wallclimb |  |
+| M06 | M06-sw-blocked | Shift+W at blocked roof: no pull-up into the blocker | PASS | stays on wall below lip; no penetration; no jump pressed | max y 1.410; end y 1.410; penetrating 0; ground→reach→wallclimb |  |
+| M06 | M06-sw-letgo | C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs | PASS | falls off wall; open ground: no climb | after C: air→ground→reach→wallclimb; open ground states air→ground |  |
 | M05 | M05-visual | Catch/hang/mantle with authored clips: hand bones planted, no root snap | UNVERIFIED | authored ledge_reach/hang/mantle clips + baked pelvis curves | UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3) |  |
-| M06 | M06-rock | Rough rock hold chain | UNVERIFIED | hold-contact clips | UNVERIFIED: holds authored in the yard; chain climbing not implemented |  |
+| M06 | M06-rock | Rough rock hold chain with hand-contact clips | UNVERIFIED | hold-contact clips | UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips |  |
 | M06 | M06-save | Save while hanging reloads at safe anchor | UNVERIFIED | save system (ticket E) | UNVERIFIED: persistence not in scope until ticket E |  |
 | A0 | A0-door | Hinged leaf waits while the capsule is in its swing, then completes | PASS | leaf stops, capsule not pushed, opens once clear | blocked=true, leaf held at 24.0°, capsule moved 0.0001 m, completed=true |  |
 | A0 | A0-water | Shallow water 0.45 m raises wade flag, clears on exit (hysteresis) | PASS | wading inside, not after exit | wading inside=true; after exit=clear |  |

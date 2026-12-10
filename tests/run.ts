@@ -488,8 +488,44 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     rec('M06', 'M06-vault', 'Low vault over 0.75 m rail while running (clear takeoff/top/landing swept)', over && r.pen === 0 && Math.abs(r.end[1] - CAPSULE.skin) < 0.03, 'lands beyond rail, no penetration', `end x ${f(r.end[0])}; ${r.states.join('→')}; penetrating ${r.pen}`);
   }
 }
+{
+  // Shift+W climb assist and free climb (owner-requested design change, PATHS.freeClimb).
+  const sw = (start: Vec3, n: number, extra: (i: number) => Partial<Intent> = () => ({})) => {
+    const sim = new YardSim(start, E);
+    let pen = 0, maxY = 0, jumped = false;
+    const states: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = sim.tick(it({ moveZ: 1, gait: 'sprint', ...extra(i) }));
+      if (sim.traversal.penetrating()) pen++;
+      maxY = Math.max(maxY, t.sole[1]);
+      jumped ||= t.jumpedThisTick;
+      if (states[states.length - 1] !== t.state) states.push(t.state);
+    }
+    return { sim, pen, maxY, jumped, states, end: [...sim.t.sole] as Vec3 };
+  };
+  const cases: [string, string, Vec3, number, (r: ReturnType<typeof sw>) => boolean, string][] = [
+    ['M06-sw-roof', 'Shift+W into 2.60 m roof: grab wall, climb, pull up (no Space)', [CLIMB_X - 3, 0, LIPS.roof.z], 260, (r) => r.maxY >= LIPS.roof.h, 'reaches roof top'],
+    ['M06-sw-over', 'Shift+W into 3.40 m wall (unreachable by jump): free-climbs to top', [CLIMB_X - 3, 0, LIPS.over.z], 330, (r) => r.maxY >= LIPS.over.h, 'reaches 3.40 m top'],
+    ['M06-sw-low', 'Shift+W into 1.80 m lip: mantle_low', [CLIMB_X - 3, 0, LIPS.low.z], 150, (r) => r.maxY >= LIPS.low.h, 'reaches 1.80 m top'],
+    ['M06-sw-ladder', 'Shift+W into ladder: grabs, climbs, exits on top', [CLIMB_X - 3, 0, -12], 420, (r) => r.maxY >= 4.0, 'reaches 4.0 m top'],
+    ['M06-sw-rail', 'Shift+W into rail: vaults', [CLIMB_X - 4, 0, -8], 100, (r) => r.states.includes('vault'), 'vault'],
+    ['M06-sw-rock', 'Shift+W into rough rock: wall → shelf → step-ups to the top', [CLIMB_X - 3, 0, -16], 420, (r) => r.maxY >= 3.7, 'reaches the 3.8 m top'],
+    ['M06-sw-eave', 'Shift+W under 1 m eave overhang: stays on wall, never pulls up through the roof', [2, 0, 26], 300, (r) => r.end[1] < 2.3 && r.states.includes('wallclimb'), 'on wall below the eave'],
+    ['M06-sw-blocked', 'Shift+W at blocked roof: no pull-up into the blocker', [CLIMB_X - 3, 0, LIPS.blocked.z], 300, (r) => r.end[1] < LIPS.blocked.h && r.states.includes('wallclimb'), 'stays on wall below lip'],
+  ];
+  for (const [id, name, start, n, pass, exp] of cases) {
+    const r = sw(start, n);
+    rec('M06', id, name, pass(r) && r.pen === 0 && !r.jumped, `${exp}; no penetration; no jump pressed`, `max y ${f(r.maxY)}; end y ${f(r.end[1])}; penetrating ${r.pen}; ${r.states.join('→')}`);
+  }
+  {
+    const r = sw([CLIMB_X - 3, 0, LIPS.blocked.z], 400, (i) => ({ crouch: i >= 250 && i < 252 }));
+    const fellOff = r.states.slice(r.states.indexOf('wallclimb') + 1);
+    const r2 = sw([-4, 0, -6], 120);
+    rec('M06', 'M06-sw-letgo', 'C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs', fellOff.includes('air') && r.pen === 0 && !r2.states.includes('wallclimb'), 'falls off wall; open ground: no climb', `after C: ${fellOff.join('→') || '—'}; open ground states ${r2.states.join('→')}`);
+  }
+}
 rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
-rec('M06', 'M06-rock', 'Rough rock hold chain', null, 'hold-contact clips', 'UNVERIFIED: holds authored in the yard; chain climbing not implemented');
+rec('M06', 'M06-rock', 'Rough rock hold chain with hand-contact clips', null, 'hold-contact clips', 'UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips');
 rec('M06', 'M06-save', 'Save while hanging reloads at safe anchor', null, 'save system (ticket E)', 'UNVERIFIED: persistence not in scope until ticket E');
 {
   // Door leaf waits when blocked.

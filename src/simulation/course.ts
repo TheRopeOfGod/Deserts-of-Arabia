@@ -10,7 +10,7 @@ export interface BoxFixture {
   center: Vec3;
   half: Vec3;
   rotY?: number;
-  tag?: 'rock' | 'wall' | 'roof' | 'step' | 'ceiling' | 'rail' | 'ladder' | 'blocker' | 'ground';
+  tag?: 'rock' | 'wall' | 'roof' | 'step' | 'ceiling' | 'rail' | 'ladder' | 'blocker' | 'ground' | 'boundary';
   color?: number;
 }
 export interface HullFixture {
@@ -87,6 +87,15 @@ const label = (text: string, at: Vec3, sub?: string) => labels.push({ text, at, 
 
 // Ground: top surface at y = 0.
 box('ground', [10, -0.5, 0], [45, 0.5, 45], 'ground', 0xcbb994);
+
+// World boundary: invisible walls at the ground edge (not climbable).
+for (const [id, c, h] of [
+  ['boundary_e', [55.5, 3, 0], [0.5, 3, 46]],
+  ['boundary_w', [-35.5, 3, 0], [0.5, 3, 46]],
+  ['boundary_n', [10, 3, 45.5], [46, 3, 0.5]],
+  ['boundary_s', [10, 3, -45.5], [46, 3, 0.5]],
+] as [string, Vec3, Vec3][])
+  fixtures.push({ kind: 'box', id, center: c, half: h, tag: 'boundary' as BoxFixture['tag'] });
 
 export const SPAWN: { pos: Vec3; yaw: number } = { pos: [-4, 0, 0], yaw: Math.PI / 2 };
 
@@ -199,7 +208,7 @@ lipFixture(LIPS.low.id, LIPS.low.z, LIPS.low.h, 3, 1.2, 'LIP 1.80 m', 'Space at 
 lipFixture(LIPS.roof.id, LIPS.roof.z, LIPS.roof.h, 3, 1.2, 'OPEN ROOF 2.60 m', 'jump to catch · Space/W up · C drop');
 lipFixture(LIPS.blocked.id, LIPS.blocked.z, LIPS.blocked.h, 3, 1.2, 'BLOCKED ROOF 2.60 m', 'no clearance behind lip');
 box('roof_blocker', [CLIMB_X + 0.35, LIPS.blocked.h + 0.6, LIPS.blocked.z], [0.15, 0.6, 1.2], 'blocker', 0x6e5d4b);
-lipFixture(LIPS.over.id, LIPS.over.z, LIPS.over.h, 3, 1.2, 'OVERREACH 3.40 m', 'must be refused');
+lipFixture(LIPS.over.id, LIPS.over.z, LIPS.over.h, 3, 1.2, 'OVERREACH 3.40 m', 'too high to catch · Shift+W climbs it');
 
 // Angled edge: 2.0 m wall rotated 50° — approaching along +X exceeds the 35° facing limit.
 export const ANGLED = { id: 'lip_angled_200', center: [CLIMB_X + 0.4, 1.0, 12] as Vec3, rotY: deg(50), h: 2.0 };
@@ -225,19 +234,19 @@ label('LADDER 4 m · rungs 0.30', [CLIMB_X - 0.4, 4.5, -12], 'Space to grab · W
 
 // Rough tagged rock with an authored hold chain.
 box('rock_a', [CLIMB_X + 1.0, 1.0, -16], [1.0, 1.0, 1.3], 'rock', ROCK, deg(8));
-box('rock_b', [CLIMB_X + 1.6, 2.2, -16.3], [0.9, 0.7, 1.0], 'rock', ROCK, deg(-12));
-box('rock_c', [CLIMB_X + 2.2, 3.0, -15.7], [0.8, 0.5, 0.8], 'rock', ROCK, deg(20));
+box('rock_b', [CLIMB_X + 2.0, 2.2, -16.3], [0.9, 0.7, 1.0], 'rock', ROCK, deg(-12)); // shelf on rock_a ≥ 0.7 m so a body can stand
+box('rock_c', [CLIMB_X + 3.0, 3.3, -15.7], [0.8, 0.5, 0.8], 'rock', ROCK, deg(20));
 rockChains.push({
   id: 'rock_chain_1',
   owner: 'rock_a',
   holds: [
     [CLIMB_X - 0.02, 1.6, -16.2],
-    [CLIMB_X + 0.1, 2.3, -15.9],
-    [CLIMB_X + 0.5, 2.9, -16.2],
-    [CLIMB_X + 1.2, 3.5, -15.9],
+    [CLIMB_X + 0.85, 2.4, -15.9],
+    [CLIMB_X + 1.0, 2.8, -16.2],
+    [CLIMB_X + 2.0, 3.7, -15.9],
   ],
 });
-label('ROUGH ROCK (tagged)', [CLIMB_X - 0.5, 4.2, -16], 'hold chain authored; climb needs clips');
+label('ROUGH ROCK', [CLIMB_X - 0.5, 4.4, -16], 'hold Shift+W to free-climb');
 
 export function fixtureById(id: string): Fixture | undefined {
   return fixtures.find((f) => f.id === id);
