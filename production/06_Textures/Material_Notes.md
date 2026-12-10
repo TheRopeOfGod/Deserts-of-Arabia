@@ -1,0 +1,2 @@
+# Material samples
+Chalk_Plaster.png and Mantle_Weave.png are 512² repeatable sRGB albedo studies. Start plaster at 1 tile/m and weave at 1 tile per 0.2 m at highest detail. Use mipmaps and anisotropy as needed; test 4× tiling and distant shimmer. Plaster roughness 0.9, cloth 0.95, metalness 0. For the final hero bake a unique atlas with hem wear and a matching material ID map. Add larger painted value groups per building to defeat repetition. No baked directional shadow on the repeating tile.

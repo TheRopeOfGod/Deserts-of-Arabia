@@ -1,0 +1,6 @@
+# Reedbank route notes
+Reedbank.json is the authoritative metric plan. Read coordinates as (x,z) in metres from the northwest corner. SVG is a design overlay. First spawn near (16,72), facing the stable. Bank, ferry and lane use schedule anchors (21,17), (82,9), (67,59). Resolve building anchor IDs to a clear interior work marker in daylight and a safe bed or threshold marker after hours. Agent paths go to navigable ground, not geometric centres.
+
+Shop and workshop share an aligned roof edge across a 1 m gap. Build a fixed plank crossing at z=55 and a stair from the lane to the shop roof. Only these adjacent sections have a connected elevated route. Mark the eastern descent with a capped ledge or ladder at (67,59). The foot route reaches the work bay and recipient without jumping. The bank loop passes water and ferry activity while avoiding the road watchman. The market lane offers bread, news and the optional question. Preserve an informal passage around each block; use visible fences, water or planted reed beds at the outer edge. No invisible corridor.
+
+First encounter at (67,59): Idris recognizes the workshop cord and asks who sent it. Answer, decline or walk past. Nobody seizes the parcel. The later handover lets the courier name the questioner or protect his privacy. Future branching folk remember this choice when a disputed bill arrives.

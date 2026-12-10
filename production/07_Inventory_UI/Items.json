@@ -1,0 +1,68 @@
+[
+  {
+    "id": "bread",
+    "label": "Bread",
+    "category": "food",
+    "empty_mass_kg": 0.18,
+    "properties": {
+      "action": "eat",
+      "satiety": 18,
+      "icon": "Bread.svg"
+    }
+  },
+  {
+    "id": "dates",
+    "label": "Dates",
+    "category": "food",
+    "empty_mass_kg": 0.012,
+    "properties": {
+      "action": "eat",
+      "satiety": 4,
+      "icon": "Dates.svg"
+    }
+  },
+  {
+    "id": "waterskin",
+    "label": "Waterskin",
+    "category": "water",
+    "empty_mass_kg": 0.15,
+    "properties": {
+      "volume_l": 1,
+      "step_l": 0.25,
+      "water_kg_per_l": 1,
+      "hydration_per_l": 60,
+      "icon": "Waterskin.svg"
+    }
+  },
+  {
+    "id": "folded_tally",
+    "label": "Folded tally",
+    "category": "delivery",
+    "empty_mass_kg": 0,
+    "properties": {
+      "unique": true,
+      "trade": false,
+      "drop": false,
+      "icon": "Letter.svg",
+      "quest": "second_tally"
+    }
+  },
+  {
+    "id": "mantle",
+    "label": "Green mantle",
+    "category": "clothing",
+    "empty_mass_kg": 0.65,
+    "properties": {
+      "slot": "mantle"
+    }
+  },
+  {
+    "id": "satchel",
+    "label": "Courier satchel",
+    "category": "equipment",
+    "empty_mass_kg": 0.42,
+    "properties": {
+      "slot": "satchel"
+    }
+  }
+]

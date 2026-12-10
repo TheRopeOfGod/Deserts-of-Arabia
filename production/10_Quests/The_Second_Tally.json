@@ -1,0 +1,54 @@
+{
+  "id": "second_tally",
+  "title": "The Second Tally",
+  "sender": "mira",
+  "recipient": "hala",
+  "fee_dirhams": 3,
+  "initial": "available",
+  "transitions": [
+    {
+      "from": "available",
+      "command": "accept_tally",
+      "to": "carrying",
+      "atomic": [
+        "add unique folded_tally",
+        "set journal hint to ferry house"
+      ]
+    },
+    {
+      "from": "carrying",
+      "command": "meet_watch",
+      "to": "carrying",
+      "once": true,
+      "optional": true,
+      "effects": [
+        "set asked_by_watch",
+        "offer to name sender or decline politely"
+      ]
+    },
+    {
+      "from": "carrying",
+      "command": [
+        "deliver_private",
+        "deliver_named"
+      ],
+      "guards": [
+        "near hala",
+        "owns folded_tally",
+        "deliver_named requires asked_by_watch"
+      ],
+      "to": "completed",
+      "atomic": [
+        "remove folded_tally",
+        "credit 3 dirhams",
+        "local trust +1",
+        "record delivered branch",
+        "set future witness clue if named",
+        "commit snapshot"
+      ]
+    }
+  ],
+  "unavailable_recipient": "Knock at the ferry house; Hala meets the player at the public threshold after hours.",
+  "refusal": "No penalty; work remains available.",
+  "replay": "Stable event key second_tally/handover per save; repeated input returns existing result without reward."
+}

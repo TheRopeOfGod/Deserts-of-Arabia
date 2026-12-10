@@ -1,0 +1,252 @@
+[
+  {
+    "id": "mira",
+    "name": "Mira",
+    "role": "mat maker",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "workshop",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "guesthouse",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "guesthouse",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "Mind that loose reed by your heel. I need it long.",
+    "directions": "Follow the smell of wet rope to the ferry house.",
+    "rumour": "If you see Hala, I have something for her."
+  },
+  {
+    "id": "hala",
+    "name": "Hala",
+    "role": "ferry bookkeeper",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "house",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "house",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "house",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "Give me a moment to finish this count.",
+    "directions": "The shop awning is just above the south steps.",
+    "rumour": "Someone has charged our crews for a second crossing."
+  },
+  {
+    "id": "sahl",
+    "name": "Sahl",
+    "role": "stable keeper",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "stable",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "stable",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "stable",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "Hold your palm low. Ash likes to see what you carry.",
+    "directions": "Past the trough, take the wide lane beside the shop.",
+    "rumour": "Reed sleeps beside the ferry rope when the wind turns."
+  },
+  {
+    "id": "warda",
+    "name": "Warda",
+    "role": "date merchant",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "shop",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "house",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "house",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "Try the small ones. They travel better.",
+    "directions": "Take the lane under my awning for the workroom.",
+    "rumour": "The last sack came in by the long bank path."
+  },
+  {
+    "id": "nadim",
+    "name": "Nadim",
+    "role": "innkeeper",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "inn",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "inn",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "inn",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "There is room on the cool side of the wall.",
+    "directions": "Step outside. The forked tree marks the landing.",
+    "rumour": "A stranger paid for a mat and never unrolled it."
+  },
+  {
+    "id": "rana",
+    "name": "Rana",
+    "role": "reed cutter",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "bank",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "inn",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "inn",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "You can tell where I have been by the wet hems.",
+    "directions": "The bank path bends away from the little houses.",
+    "rumour": "The workshop has been buying twice its usual reeds."
+  },
+  {
+    "id": "munir",
+    "name": "Munir",
+    "role": "ferryman",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "ferry",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "house",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "house",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "I can listen while I coil this.",
+    "directions": "Hala counts the loads in the house above the landing.",
+    "rumour": "One crew stood on that bank until noon."
+  },
+  {
+    "id": "salma",
+    "name": "Salma",
+    "role": "potter",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "shop",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "inn",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "inn",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "That pale ring tells me the jar stood in water.",
+    "directions": "Look below the date shop for the public jar.",
+    "rumour": "Nobody has come for the last two cooking bowls."
+  },
+  {
+    "id": "idris",
+    "name": "Idris",
+    "role": "road watchman",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "lane",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "stable",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "stable",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "The bank is open. Leave the tether posts clear.",
+    "directions": "Walk round the stable for the shaded way.",
+    "rumour": "There was a quarrel at the landing, then quiet."
+  },
+  {
+    "id": "nura",
+    "name": "Nura",
+    "role": "travelling courier",
+    "schedule": [
+      {
+        "start": "06:00",
+        "anchor": "lane",
+        "activity": "work or patrol"
+      },
+      {
+        "start": "18:00",
+        "anchor": "inn",
+        "activity": "evening chores"
+      },
+      {
+        "start": "22:00",
+        "anchor": "inn",
+        "activity": "rest"
+      }
+    ],
+    "greeting": "You carry your bag low. Saves the shoulder, does it?",
+    "directions": "Two roofs touch above the shop. Ask before crossing.",
+    "rumour": "A quick delivery is sometimes the wrong one."
+  }
+]

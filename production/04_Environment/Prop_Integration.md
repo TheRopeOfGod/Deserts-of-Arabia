@@ -1,0 +1,4 @@
+# River landing and props
+Set the pole ferry beyond a shaded mooring and a recognisable forked tree. The river edge eases to a safe wading shelf near the landing. Add a visible bank back to dry land. Movement yard first; animated ferry transport is future work.
+
+Ferry_Water_Jar.glb and Serving_Bowl.glb are original static glTF assets in metres, floor-centered origins, +Y up, modeled openings and faceted matte clay. Heights 0.478 and 0.115 m. Original vertex geometry with material colours; no image textures or UVs required. Place jar at the public refill point, on a waist-high stand with stable footprint; add a separate trigger, approximate convex collision and refill action. Bowl sits on guesthouse shelf and needs no player blocker. Collider generation and gameplay triggers belong to integration. Examine in engine under neutral light before release.

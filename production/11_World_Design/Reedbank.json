@@ -1,0 +1,175 @@
+{
+  "units": "metres",
+  "axes": "+x east, +z south, +y up",
+  "extent_m": [
+    100,
+    80
+  ],
+  "buildings": [
+    {
+      "id": "stable",
+      "label": "Stable",
+      "x": 15,
+      "z": 60,
+      "width": 14,
+      "depth": 10,
+      "roof_y": 3.0,
+      "door_x": 22.0,
+      "door_z": 70
+    },
+    {
+      "id": "shop",
+      "label": "Date shop",
+      "x": 38,
+      "z": 48,
+      "width": 13,
+      "depth": 9,
+      "roof_y": 3.0,
+      "door_x": 44.5,
+      "door_z": 57
+    },
+    {
+      "id": "workshop",
+      "label": "Mat workshop",
+      "x": 52,
+      "z": 48,
+      "width": 13,
+      "depth": 10,
+      "roof_y": 3.1,
+      "door_x": 58.5,
+      "door_z": 58
+    },
+    {
+      "id": "house",
+      "label": "Ferry house",
+      "x": 71,
+      "z": 31,
+      "width": 13,
+      "depth": 12,
+      "roof_y": 3.0,
+      "door_x": 77.5,
+      "door_z": 43
+    },
+    {
+      "id": "inn",
+      "label": "Guesthouse",
+      "x": 29,
+      "z": 25,
+      "width": 17,
+      "depth": 12,
+      "roof_y": 3.5,
+      "door_x": 37.5,
+      "door_z": 37
+    }
+  ],
+  "routes_xz": {
+    "market_lane": [
+      [
+        16,
+        72
+      ],
+      [
+        30,
+        72
+      ],
+      [
+        34,
+        64
+      ],
+      [
+        48,
+        62
+      ],
+      [
+        67,
+        59
+      ],
+      [
+        69,
+        49
+      ],
+      [
+        78,
+        45
+      ]
+    ],
+    "bank_path": [
+      [
+        16,
+        72
+      ],
+      [
+        12,
+        72
+      ],
+      [
+        12,
+        44
+      ],
+      [
+        21,
+        17
+      ],
+      [
+        54,
+        14
+      ],
+      [
+        83,
+        23
+      ],
+      [
+        87,
+        42
+      ],
+      [
+        78,
+        45
+      ]
+    ],
+    "roof_walk": [
+      [
+        45,
+        60
+      ],
+      [
+        45,
+        55
+      ],
+      [
+        55,
+        55
+      ],
+      [
+        62,
+        55
+      ],
+      [
+        67,
+        59
+      ]
+    ]
+  },
+  "landmarks_xz": {
+    "forked_tree": [
+      76,
+      19
+    ],
+    "water_jar": [
+      46,
+      62
+    ],
+    "ferry": [
+      82,
+      9
+    ],
+    "horse_tie": [
+      24,
+      72
+    ],
+    "east_stair": [
+      45,
+      60
+    ]
+  }
+}

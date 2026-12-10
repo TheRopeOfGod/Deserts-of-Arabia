@@ -1,0 +1,11 @@
+# Sami • fictional courier
+Author at 1.72 m crown to sole in bare rest stance. Use the four views of Messenger_Turnaround as one design sheet. Front and back govern sidedness where poses differ. His right shoulder carries the crossing strap; satchel hangs on his left hip, water on right. Short beard, straight dark brows, soft wrap with two short ends, muted green shoulder mantle, charcoal split tunic, trousers, flat strapped shoes. Preserve the ink-dark triangular shape between the mantle's rear panels when walking. No insignia. Equipment customization swaps meshes at sockets and retains the same body, bind pose and materials.
+
+| Part | Build / deformation | Finish |
+|---|---|---|
+| Head and wrapped cloth | Separate head covering, preserve forehead, ears and jaw shape. Two low-motion tail bones. | Flat light wrap with woven breakup in shadow. |
+| Mantle / tunic | Separate mantle panels, weighted at shoulder and chest. Split skirt into front/back side panels with thigh influence. | Use supplied weave sample for close-up scale; unique UV islands for hem repairs. |
+| Satchel / flask | Model flap thickness, strap route and loop silhouette. Left hip rigid pivot with limited swing. Flask removable by right hand. | Deep matte leather, slightly smoother at thumb contact, crimson cord through flap. |
+| Legs / footwear | Real pelvis and leg volumes underneath skirt; deformation loops at knees, toes and ankles. | Sole must be visible from behind when stepping. |
+
+Deliver authoring .blend, rigged .glb, rest-turntable, palette check and clip/contact metadata. One metre per unit, glTF Y up, face +Z in exported local space. Root at floor midpoint, positive uniform scale, mirrored transforms applied before skinning. Use unique normalized UV0, atlas 2048² initially, sRGB albedo, linear ORM and normals if authored. Four normalized weights per vertex; deform bones only in export. Suggested LOD0 15–24k triangles, maximum 3 material draws, verify in profile. Rig hierarchy root/pelvis/spine/chest/neck/head, clavicles, upper/lower arms, hands; left/right thighs, shins, feet, toes. Knee poles face forward in character space. Attach hand_R, hip_L, flask_R and saddle-seat alignment markers. Never use negative scale to mirror the animated legs.

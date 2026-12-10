@@ -1,0 +1,132 @@
+{
+  "entry": "greet",
+  "context_order": [
+    "witnessed_trespass",
+    "urgent_thirst",
+    "after_hours",
+    "repeat_visit",
+    "default"
+  ],
+  "nodes": {
+    "greet": {
+      "lines": {
+        "witnessed_trespass": "Please step back into the lane.",
+        "urgent_thirst": "You look parched. There is water under the shop steps.",
+        "after_hours": "I can spare a word at the door.",
+        "repeat_visit": "Back again?",
+        "default": "@speaker.greeting"
+      },
+      "choices": [
+        [
+          "Directions",
+          "directions"
+        ],
+        [
+          "Any news?",
+          "rumour"
+        ],
+        [
+          "Work",
+          "work"
+        ],
+        [
+          "Trade",
+          "trade",
+          "speaker=warda AND shop_open"
+        ],
+        [
+          "I should have knocked",
+          "apology",
+          "witnessed_trespass"
+        ],
+        [
+          "I have a delivery",
+          "handover",
+          "speaker=hala AND quest=carrying"
+        ],
+        [
+          "Leave",
+          "exit"
+        ]
+      ]
+    },
+    "directions": {
+      "line": "@speaker.directions",
+      "next": "menu"
+    },
+    "rumour": {
+      "line": "@speaker.rumour",
+      "next": "menu"
+    },
+    "work": {
+      "branches": [
+        {
+          "if": "speaker=mira AND quest=available",
+          "goto": "offer"
+        },
+        {
+          "if": "quest=completed",
+          "line": "I heard the parcel arrived. Come back after the next crossing."
+        },
+        {
+          "else": "Try the mat workshop."
+        }
+      ],
+      "next": "menu"
+    },
+    "offer": {
+      "line": "Take this folded tally to Hala. Three dirhams. Give it to her own hand.",
+      "choices": [
+        [
+          "I will take it",
+          "accept"
+        ],
+        [
+          "Another time",
+          "exit"
+        ]
+      ]
+    },
+    "accept": {
+      "command": "accept_tally",
+      "next": "exit"
+    },
+    "handover": {
+      "line": "From Mira? The cord is still tight. Did anyone ask about it?",
+      "choices": [
+        [
+          "Tell her who stopped you",
+          "name_witness",
+          "asked_by_watch"
+        ],
+        [
+          "Keep the journey private",
+          "keep_private"
+        ]
+      ]
+    },
+    "name_witness": {
+      "command": "deliver_named",
+      "next": "exit"
+    },
+    "keep_private": {
+      "command": "deliver_private",
+      "next": "exit"
+    },
+    "apology": {
+      "line": "Thank you. Wait at the threshold next time.",
+      "command": "acknowledge_warning",
+      "next": "menu"
+    },
+    "trade": {
+      "ui": "trade",
+      "on_close": "menu"
+    },
+    "menu": {
+      "choices_from": "greet"
+    },
+    "exit": {
+      "release": "resume_schedule"
+    }
+  }
+}
