@@ -94,12 +94,13 @@ export class SamiAvatar {
     if (t.state !== this.lastState) {
       if (t.state === 'mantle') this.oneShot(t.action === 'step-up' ? 'mantle_low' : 'mantle_high', t.action === 'step-up' ? 0.55 : 0.9);
       if (t.state === 'vault') this.oneShot('vault', 0.55);
-      if (t.state === 'reach' && t.action !== 'grab wall') this.oneShot('ledge_reach', 0.18);
+      if (t.state === 'reach' && t.action === 'climb leap') this.oneShot('rise', 0.3);
+      else if (t.state === 'reach' && t.action !== 'grab wall') this.oneShot('ledge_reach', 0.18);
       if (this.lastState === 'air' && t.state === 'ground') this.oneShot(t.landingSpeed > 6 ? 'land_hard' : 'land_soft', t.landingSpeed > 6 ? 0.5 : 0.3);
       this.lastState = t.state;
     }
-    if (t.jumpedThisTick) this.overlay = null;
-    if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach')) {
+    if (t.jumpedThisTick) this.oneShot('jump_takeoff', 0.12); // push-off, then the tuck (rise)
+    if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach' || (t.state === 'air' && this.overlay.name === 'jump_takeoff'))) {
       this.mixer.update(dt);
       return;
     }

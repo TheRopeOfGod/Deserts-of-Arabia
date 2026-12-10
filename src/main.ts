@@ -259,7 +259,7 @@ async function boot() {
   const hint = (t: NonNullable<typeof sim.motor.t>) => {
     if (t.state === 'hang') return 'Space or hold W: climb up · C: let go';
     if (t.state === 'ladder') return 'W / S: climb · C: let go';
-    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · C let go · keep W at the top to pull up';
+    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · Space leap up / pull up at the top · C let go';
     if (t.state === 'ground' && ledge?.ok) return 'Space or Shift+W: climb onto this edge';
     if (t.state === 'ground' && ledge && /reach/.test(ledge.reason)) return 'too high to reach from standing: jump at it';
     return 'hold Shift+W into any wall, ladder, edge or rail to climb it';

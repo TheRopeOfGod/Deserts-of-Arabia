@@ -524,6 +524,36 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     rec('M06', 'M06-sw-letgo', 'C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs', fellOff.includes('air') && r.pen === 0 && !r2.states.includes('wallclimb'), 'falls off wall; open ground: no climb', `after C: ${fellOff.join('→') || '—'}; open ground states ${r2.states.join('→')}`);
   }
 }
+{
+  // Space while wall climbing: leap up / pull up at the top. Thin walls: up and over.
+  const go = (start: Vec3, n: number, script: (i: number) => Partial<Intent>) => {
+    const sim = new YardSim(start, E);
+    let pen = 0, maxStep = 0, prev = { ...sim.motor.sole };
+    const acts: string[] = [];
+    for (let i = 0; i < n; i++) {
+      const t = sim.tick(it(script(i)));
+      if (sim.traversal.penetrating()) pen++;
+      if (i > 2) maxStep = Math.max(maxStep, Math.hypot(t.sole[0] - prev.x, t.sole[1] - prev.y, t.sole[2] - prev.z));
+      prev = { ...sim.motor.sole };
+      if (t.action && acts[acts.length - 1] !== t.action) acts.push(t.action);
+    }
+    return { sim, pen, maxStep, acts, end: [...sim.t.sole] as Vec3 };
+  };
+  const lp = go([CLIMB_X - 3, 0, LIPS.over.z], 330, (i) => ({ moveZ: i < 60 ? 1 : 0, gait: 'sprint', jump: i === 80 || i === 130 || i === 180 }));
+  const leaps = lp.acts.filter((a) => a === 'climb leap').length;
+  rec('M06', 'M06-leap', 'Space on the wall: leaps up, then pulls up at the top (3.40 m wall, Space only after grabbing)', leaps >= 2 && Math.abs(lp.end[1] - LIPS.over.h - CAPSULE.skin) < 0.03 && lp.pen === 0 && lp.maxStep <= 0.12, '≥2 leaps, ends standing on top, no penetration, no single-tick jump', `${leaps} leaps; end y ${f(lp.end[1])}; max step ${f(lp.maxStep)}; penetrating ${lp.pen}`);
+  const twSim = new YardSim([15.5, 0, -1], E);
+  let twPen = 0;
+  const twActs: string[] = [];
+  for (let i = 0; i < 420; i++) {
+    const past = twSim.motor.sole.x > 18.5 && twSim.t?.state === 'ground';
+    const t = twSim.tick(it({ moveZ: past ? 0 : 1, gait: 'sprint' }));
+    if (twSim.traversal.penetrating()) twPen++;
+    if (t.action && twActs[twActs.length - 1] !== t.action) twActs.push(t.action);
+  }
+  const tw = { end: [...twSim.t.sole] as Vec3, pen: twPen, acts: twActs };
+  rec('M06', 'M06-over', 'Thin 3 m wall (0.4 m): climbs up and over, lands on the far side', tw.end[0] > 18.4 && Math.abs(tw.end[1] - CAPSULE.skin) < 0.03 && tw.pen === 0, 'ends on the ground beyond the wall', `end (${tw.end.map((x) => f(x, 2)).join(', ')}); penetrating ${tw.pen}; ${tw.acts.join('→')}`);
+}
 rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
 rec('M06', 'M06-rock', 'Rough rock hold chain with hand-contact clips', null, 'hold-contact clips', 'UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips');
 rec('M06', 'M06-save', 'Save while hanging reloads at safe anchor', null, 'save system (ticket E)', 'UNVERIFIED: persistence not in scope until ticket E');

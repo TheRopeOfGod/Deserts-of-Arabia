@@ -31,8 +31,15 @@ MAP = {
     'upperleg01.L': 'LeftUpLeg', 'lowerleg01.L': 'LeftLeg', 'foot.L': 'LeftFoot',
     'upperleg01.R': 'RightUpLeg', 'lowerleg01.R': 'RightLeg', 'foot.R': 'RightFoot',
 }
+JOINT_VEC = {  # target bone → (target child joint, source child joint)
+    'upperleg01.L': ('lowerleg01.L', 'LeftLeg'), 'upperleg01.R': ('lowerleg01.R', 'RightLeg'),
+    'lowerleg01.L': ('foot.L', 'LeftFoot'), 'lowerleg01.R': ('foot.R', 'RightFoot'),
+    'upperarm01.L': ('lowerarm01.L', 'LeftForeArm'), 'upperarm01.R': ('lowerarm01.R', 'RightForeArm'),
+    'lowerarm01.L': ('wrist.L', 'LeftHand'), 'lowerarm01.R': ('wrist.R', 'RightHand'),
+    'clavicle.L': ('upperarm01.L', 'LeftArm'), 'clavicle.R': ('upperarm01.R', 'RightArm'),
+}
 DELTA = {'root', 'spine05', 'spine03', 'spine01', 'neck01', 'neck03', 'head'}
-TRACK = ['foot.L', 'foot.R', 'toe1-1.L', 'toe1-1.R', 'toe3-1.L', 'toe3-1.R', 'wrist.L', 'wrist.R', 'head', 'root']
+TRACK = ['foot.L', 'foot.R', 'toe1-1.L', 'toe1-1.R', 'toe3-1.L', 'toe3-1.R', 'wrist.L', 'wrist.R', 'head', 'root', 'upperleg01.L', 'upperleg01.R', 'lowerleg01.L', 'lowerleg01.R', 'neck01']
 
 bones = arm.data.bones
 order = []
@@ -121,6 +128,13 @@ for job in JOBS:
         elif t.startswith('foot'):
             up = Vector((0, 0, 1))
             A = frame(d_s0, up) @ frame(d_t0, up).inverted()
+        elif t in JOINT_VEC:
+            # Align the joint-to-joint line (e.g. hip→knee), not the bone's Y axis: Sami's thigh, shin and
+            # arm segments are split in two bones that are not collinear, which bent the knees/elbows.
+            tb, sb = JOINT_VEC[t]
+            jt = (W @ rest[tb]).translation - (W @ rest[t]).translation
+            js = S0[sb][1] - S0[s][1]
+            A = jt.rotation_difference(js)
         else:
             A = d_t0.rotation_difference(d_s0)
         C[t] = qs0.inverted() @ A @ T0[t]

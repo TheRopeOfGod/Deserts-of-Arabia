@@ -37,6 +37,8 @@ export const PATHS = {
   wallUp: 0.9, // m/s
   wallSide: 0.8,
   wallGap: 0.03,
+  wallLeap: 0.9, // Space on the wall: leap this far up
+  wallLeapS: 0.3,
   wallFacingMaxDeg: 40,
 };
 
@@ -61,6 +63,8 @@ interface Action {
   label: string;
   forwardHeld?: number;
   endCrouch?: boolean;
+  leapt?: boolean;
+  endAir?: boolean;
 }
 
 export class Traversal {
@@ -129,18 +133,39 @@ export class Traversal {
   }
 
   /** Mantle path from the current sole onto the lip top; null if the end volume is blocked. */
-  private mantlePlan(from: Pt, lipY: number, lip: Pt, n: { x: number; z: number }) {
+  private mantlePlan(from: Pt, lipY: number, lip: Pt, n: { x: number; z: number }): { path: Pt[]; endCrouch: boolean; endAir?: boolean } | null {
     const up: Pt = { x: from.x, y: lipY + CAPSULE.skin + 0.03, z: from.z };
     // The rise must be clear for the tucked body (no pulling up through an overhang).
     if (this.sweep(from, up, true)) return null;
+    const R = this.y.R;
+    const supportAt = (p: Pt) => {
+      const h = this.y.world.castRay(new R.Ray({ x: p.x, y: lipY + 0.3, z: p.z }, { x: 0, y: -1, z: 0 }), 0.45, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.m.collider);
+      return !!h && Math.abs(lipY + 0.3 - h.timeOfImpact - lipY) < 0.12;
+    };
     // Standing spot beyond the lip: default, then closer for narrow shelves (rock steps).
     for (const into of [PATHS.mantleInto, 0.18, 0.08]) {
       const end: Pt = { x: lip.x - n.x * (CAPSULE.radius + into), y: lipY + CAPSULE.skin, z: lip.z - n.z * (CAPSULE.radius + into) };
+      // need ground under the body's footprint (centre, front and back), not just a corner (thin walls)
+      const foot = CAPSULE.radius * 0.6;
+      const fr = { x: end.x - n.x * foot, y: end.y, z: end.z - n.z * foot };
+      const bk = { x: end.x + n.x * foot, y: end.y, z: end.z + n.z * foot };
+      if (!supportAt(end) || !supportAt(fr) || !supportAt(bk)) continue;
       if (this.sweep(up, end, true)) continue;
       if (!this.overlaps(end, false)) return { path: [from, up, end], endCrouch: false };
       if (!this.overlaps(end, true)) return { path: [from, up, end], endCrouch: true };
     }
-    return null;
+    // Thin wall: no room to stand on top → climb over and drop on the far side.
+    let far = -1;
+    for (let d = 0.05; d <= 1.2; d += 0.05) {
+      if (!supportAt({ x: lip.x - n.x * d, y: lipY, z: lip.z - n.z * d })) {
+        far = d;
+        break;
+      }
+    }
+    if (far < 0) return null;
+    const over: Pt = { x: lip.x - n.x * (far + CAPSULE.radius + 0.08), y: lipY + CAPSULE.skin + 0.03, z: lip.z - n.z * (far + CAPSULE.radius + 0.08) };
+    if (this.sweep(up, over, true)) return null;
+    return { path: [from, up, over], endCrouch: true, endAir: true };
   }
 
   tryCatch(t: MotorTelemetry): boolean {
@@ -420,7 +445,7 @@ export class Traversal {
         if (!plan) return null;
         this.m.setCrouched(true);
         const hands = this.wallHands(cur, a.n, climbed).map((p) => [p[0], topY, p[2]]) as [Vec3, Vec3];
-        this.start({ kind: 'mantle', dur: PATHS.mantleLowS, path: plan.path, weights: [0.55, 0.45], anchorId: a.anchorId, lipY: topY, n: a.n, hands, hangSole: null, label: 'wall → top', endCrouch: plan.endCrouch });
+        this.start({ kind: 'mantle', dur: PATHS.mantleLowS, path: plan.path, weights: [0.55, 0.45], anchorId: a.anchorId, lipY: topY, n: a.n, hands, hangSole: null, label: plan.endAir ? 'climb over' : 'wall → top', endCrouch: plan.endCrouch, endAir: plan.endAir });
         return this.advance(it, false, false);
       };
       // keep following the wall surface (angled faces, rock) — probe at chest height
@@ -437,8 +462,35 @@ export class Traversal {
       const tan = { x: -a.n.z, z: a.n.x }; // character's right when facing the wall
       const up = it.moveZ * PATHS.wallUp * DT;
       const side = -it.moveX * PATHS.wallSide * DT;
-      // Top: nothing at hand height while climbing up → mantle onto it (only if the path is clear)
-      if (it.moveZ > 0) {
+      // Space on the wall: pull up if at the top, otherwise leap up the wall.
+      const headNow = this.wallProbe(cur, { x: -a.n.x, z: -a.n.z }, 1.95, CAPSULE.radius + 0.45);
+      const atTop = !headNow || !this.climbableWall(headNow);
+      if (jumpEdge && !atTop) {
+        let up = PATHS.wallLeap;
+        // never leap past the top: hands (sole + 1.95) stop at the wall's top edge, then the pull-up takes over
+        {
+          const R = this.y.R;
+          const fx = cur.x - a.n.x * (off + 0.12),
+            fz = cur.z - a.n.z * (off + 0.12);
+          const probeTop = cur.y + 1.95 + PATHS.wallLeap + 0.3;
+          const h = this.y.world.castRay(new R.Ray({ x: fx, y: probeTop, z: fz }, { x: 0, y: -1, z: 0 }), PATHS.wallLeap + 0.3, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.m.collider);
+          if (h && h.timeOfImpact > 0) up = Math.min(up, Math.max(0, probeTop - h.timeOfImpact - 1.95 - cur.y + 0.05));
+        }
+        let tgt: Pt = { x: cur.x, y: cur.y + up, z: cur.z };
+        while (up > 0.1 && this.sweep(cur, tgt, false)) {
+          up -= 0.15;
+          tgt = { x: cur.x, y: cur.y + up, z: cur.z };
+        }
+        if (up > 0.1) {
+          this.start({ kind: 'reach', dur: PATHS.wallLeapS * (up / PATHS.wallLeap), path: [cur, tgt], weights: [1], anchorId: a.anchorId, lipY: 0, n: a.n, hands: a.hands, hangSole: null, label: 'climb leap' });
+          (this.action as Action & { toWall?: boolean }).toWall = true;
+          (this.action as Action).leapt = true;
+          return this.advance(it, false, false);
+        }
+      }
+      // Top: nothing at hand height while climbing up (or Space / right after a leap) → mantle onto it
+      if (it.moveZ > 0 || (jumpEdge && atTop) || a.leapt) {
+        a.leapt = false;
         const head = this.wallProbe(cur, { x: -a.n.x, z: -a.n.z }, 1.95, CAPSULE.radius + 0.45);
         if (!head || !this.climbableWall(head)) {
           const top = tryTop();
@@ -513,12 +565,20 @@ export class Traversal {
     const state: MotorState = a.kind === 'reach' || a.kind === 'return' ? 'reach' : a.kind === 'ladder-attach' ? 'ladder' : (a.kind as MotorState);
     const tel = this.emit(state, next, a, a.label);
     if (u >= 1) {
-      if ((a as Action & { toWall?: boolean }).toWall) this.action = { ...a, kind: 'wall', t: 0, dur: 0 };
+      if ((a as Action & { toWall?: boolean }).toWall) this.action = { ...a, kind: 'wall', t: 0, dur: 0, leapt: a.leapt };
       else if (a.kind === 'reach' || a.kind === 'return') this.action = { ...a, kind: 'hang', t: 0, dur: 0, forwardHeld: 0 };
       else if (a.kind === 'ladder-attach') this.action = { ...a, kind: 'ladder', t: 0, dur: 0 };
       else {
         // mantle / vault complete: stand if the volume clears, else stay crouched
         this.action = null;
+        if (a.endAir) {
+          // climbed over a thin wall: release on the far side and fall
+          if (!this.overlaps(next, false)) this.m.setCrouched(false);
+          this.m.endTraversal(false);
+          this.wallLockout = Math.round(0.5 / DT);
+          this.lastEvent = 'climbed over';
+          return tel;
+        }
         if (!a.endCrouch && !this.overlaps(next, false)) this.m.setCrouched(false);
         this.m.endTraversal(true);
         this.lastEvent = `${a.label} complete`;

@@ -83,3 +83,14 @@ The CMU performers' reference poses carried a forward pitch: standing idle had t
 2. A spine-base correction for the upper-body hunch. Targets: about his rest posture when standing and walking, 13–16° when running, 28° when crouching (it was 52–57°).
 
 Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lean. The source and target values per clip are in `clips.json` (`body_lean_*`, `lean_*`).
+
+### Second round of owner feedback (2026-12-10): "ass out", no jump animation, climbing stops at edges
+- **Posture:**
+  - The first fix tilted only the upper spine, which arched the lower back. The correction now tilts the pelvis and torso together and counter-rotates the thighs, so the feet stay put.
+  - Limbs are retargeted by joint-to-joint lines (hip→knee→ankle, shoulder→elbow→wrist) because Sami's split limb bones aren't collinear.
+  - Measured in the raw CMU data, the performers stand with one knee bent 24–33°. Idle now uses the straightest 2 s standing window across 6 CMU idles (111_28, 13.8–15.8 s).
+- **Jump:** takeoff, rise and fall now come from a running leap (CMU 49_04): 65° knee drive and arms reaching. The game plays the push-off as he launches.
+- **Climbing:**
+  - Space on a wall leaps 0.9 m up, capped so his hands stop at the top edge; at the top it pulls him up.
+  - Tops too thin to stand on (the 0.4 m walls) are climbed over, and he drops on the far side. The landing spot must be supported across his footprint, not just a corner, so he no longer perches on edges.
+- **Tests:** 67 pass · 0 fail · 7 unverified. New: M06-leap and M06-over.

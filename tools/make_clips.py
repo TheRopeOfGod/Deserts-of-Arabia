@@ -63,7 +63,7 @@ def clip(name, **kw):
 
 # heading: 'travel' aligns net travel with forward; 'facing' aligns the hips' facing at the first frame.
 # ground: 'min' lowest toe over the clip, 'start' / 'end' contact height at that end, None = keep (ladder/hang).
-clip('idle', src='140_06', t0=0.2, t1=2.0, loop=True, heading='facing', ground='min')
+clip('idle', src='111_28', t0=13.8, t1=15.8, loop=True, heading='facing', ground='min', note='straightest standing window across 6 CMU idles')
 clip('walk_f', src='35_01', cycle=True, heading='travel', ground='min')
 clip('walk_b', src='136_25', cycle=True, heading='facing', ground='min')
 clip('walk_side_src', src='141_33', t0=4.13, t1=5.03, loop=True, heading='facing', ground='min')
@@ -72,9 +72,9 @@ clip('jog_f', src='35_17', cycle=True, heading='travel', ground='min')
 clip('sprint_f', src='09_01', t0=0.0, t1=0.70, loop=True, heading='travel', ground='min')
 clip('pivot_l', src='69_16', t0=1.7, t1=3.3, heading='facing', strip_yaw=True, ground='min')
 clip('pivot_r', src='69_18', t0=2.7, t1=4.0, heading='facing', strip_yaw=True, ground='min')
-clip('jump_takeoff', src='16_01', t0=0.55, t1=1.05, heading='facing', ground='start')
-clip('rise', src='16_01', t0=1.05, t1=1.25, heading='facing', z_const=True, ground='start_of:16_01:0.55')
-clip('fall', src='16_01', t0=1.25, t1=1.45, heading='facing', z_const=True, ground='start_of:16_01:0.55')
+clip('jump_takeoff', src='49_04', t0=1.15, t1=1.33, heading='travel', ground='start', note='push-off of a running leap; the motor launches instantly')
+clip('rise', src='49_04', t0=1.33, t1=1.53, heading='travel', z_const=True, ground='start_of:49_04:1.15', note='running leap, knees driving up')
+clip('fall', src='49_04', t0=1.53, t1=1.76, heading='travel', z_const=True, ground='start_of:49_04:1.15', note='running leap, reaching for the ground')
 clip('land_soft', src='16_01', t0=1.45, t1=1.95, heading='facing', ground='end')
 clip('land_hard', src='16_03', t0=2.0, t1=2.7, heading='facing', ground='end')
 clip('crouch_idle', src='136_09', t0=1.7, t1=2.4, loop=True, heading='facing', ground='min')
@@ -97,7 +97,8 @@ POSTURE = {  # target mean forward lean of head over hips (deg). Sami's upright 
     'jog_f': 13, 'sprint_f': 16, 'crouch_idle': 28, 'crouch_walk': 28, 'hang': 6, 'ledge_reach': 8,
     'rise': 12, 'fall': 12, 'land_soft': 14,
 }
-SPINE_PREL = (arm.data.bones['root'].matrix_local.inverted() @ arm.data.bones['spine05'].matrix_local).to_quaternion()
+STAND_HIP = (W @ arm.data.bones['root'].matrix_local).translation.z - 0.01
+UL_PREL = {sd: (arm.data.bones['root'].matrix_local.inverted() @ arm.data.bones[f'upperleg01.{sd}'].matrix_local).to_quaternion() for sd in ('L', 'R')}
 
 def facing_yaw(q):
     """yaw (about +Z) of the hips' facing, measured from the target rest facing"""
@@ -208,7 +209,7 @@ def build(name, spec):
         if spec.get('root_curve'):
             pass
     if spec.get('z_const'):
-        z = P[0].z
+        z = STAND_HIP  # airborne: the motor owns height; keep hips at standing height above the capsule soles
         for i in range(len(P)):
             dz = P[i].z - z
             P[i].z = z
@@ -223,12 +224,20 @@ def build(name, spec):
     meta['lean_source_deg'] = round(mean_lean, 1)
     meta['body_lean_source_deg'], meta['body_lean_deg'] = meta_body
     if spec.get('posture_key', name) in POSTURE:
+        # Tilt pelvis + torso back about the hips and counter-rotate both thighs so the legs and feet stay
+        # where they are. (Tilting only the upper spine arched the lower back and pushed the hips out.)
         corr = POSTURE[spec.get('posture_key', name)] - mean_lean  # + = lean further forward
-        ax = Quaternion((1, 0, 0), math.radians(corr))  # +θ about +X tilts the head toward −Y (forward)
+        Rx = Quaternion((1, 0, 0), math.radians(corr))  # +θ about +X tilts the head toward −Y (forward)
         for i in range(len(P)):
-            base = (Winv.to_quaternion() @ R[i]) @ SPINE_PREL  # spine05 parent frame (armature space)
-            q = Quaternion(locs[i]['spine05'])
-            locs[i]['spine05'] = tuple(base.inverted() @ ax @ base @ q)
+            r_old = R[i]
+            r_new = Rx @ r_old
+            for side in ('L', 'R'):
+                bn = f'upperleg01.{side}'
+                qprel = UL_PREL[side]
+                L = Quaternion(locs[i][bn])
+                world = r_old @ qprel @ L
+                locs[i][bn] = tuple((r_new @ qprel).inverted() @ world)
+            R[i] = r_new
         meta['lean_deg'] = POSTURE[spec.get('posture_key', name)]
     else:
         meta['lean_deg'] = round(mean_lean, 1)
