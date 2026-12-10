@@ -58,3 +58,9 @@ Review scene: `npm run dev` → `http://localhost:5173/review.html`. It is a sep
 1. **Your design decision** on the wrap, trousers, tunic length/colour, the mantle rear split, and satchel/gourd size. Either accept the changes as the new approved look, or ask for a revision toward the turnaround.
 2. **The 24 phase-1 clips:** in place, with contact metadata, per `docs/A1_ASSET_CONTRACT.md`.
 3. **A game-ready export:** ≤ 24k triangles and ≤ 3 materials (atlas), plus sockets. I can do the atlas/merge and sockets here in Blender if you want, without touching the design.
+
+## Decisions (2026-12-10)
+
+- **Outfit ACCEPTED by the owner as Sami's approved look.** It supersedes the turnaround for: the olive traveller's wrap with nape drape, slim trousers, the shorter near-black tunic, the one-piece mantle back, and the smaller satchel and waterskin. The turnaround stays the reference for face, beard, sidedness and proportions. Future reviews compare against `Sami_Traveller_Wrap/Wrap_Views.jpg` and `evidence/a1/stand_*.png`.
+- **Free climbing APPROVED** (Shift+W, `PATHS.freeClimb = true`). It replaces the brief's anchors-only climbing rule.
+- **Next:** a game-ready export (≤ 24k tris, ≤ 3 materials, sockets) with no design change, and CMU-mocap locomotion clips retargeted onto his skeleton.

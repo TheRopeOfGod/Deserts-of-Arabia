@@ -91,7 +91,7 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 - **Waist-high obstacles (0.3–1.3 m):** stepped up onto.
 - Space keeps working as before.
 
-**Design change from the brief:** the brief allowed climbing only on authored anchors and holds. Free climb is switched by `PATHS.freeClimb` in `src/traversal/traversal.ts`; set it to `false` to restore the brief's rule.
+**Design change from the brief (APPROVED by the owner 2026-12-10):** the brief allowed climbing only on authored anchors and holds. Free climb is switched by `PATHS.freeClimb` in `src/traversal/traversal.ts`; set it to `false` to restore the brief's rule.
 
 **Safety rules kept:**
 - Every move is a swept capsule.
