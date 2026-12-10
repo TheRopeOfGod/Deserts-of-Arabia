@@ -6,7 +6,7 @@ import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world'
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export type MotorState = 'ground' | 'air' | 'slide';
+export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault';
 
 export interface MotorTelemetry {
   tick: number;
@@ -30,6 +30,12 @@ export interface MotorTelemetry {
   landingSpeed: number;
   ceilingHit: boolean;
   collisions: string[];
+  /** Provisional traversal (diagnostic until authored clips exist). */
+  action: string | null;
+  actionT: number;
+  anchorId: string | null;
+  hands: [Vec3, Vec3] | null;
+  wallNormal: Vec3 | null;
 }
 
 /**
@@ -93,13 +99,76 @@ export class Motor {
     this.jumpConsumed = false;
   }
 
+  /**
+   * Move the body along a traversal path chosen by src/traversal (already swept there).
+   * Keeps the fixed-step bookkeeping and telemetry identical to locomotion ticks.
+   */
+  traverseTo(next: { x: number; y: number; z: number }, state: MotorState, extra: { action: string; actionT: number; anchorId: string | null; hands: [Vec3, Vec3] | null; wallNormal: Vec3 | null }, faceYaw?: number) {
+    this.tick++;
+    this.prevSole = { ...this.sole };
+    this.prevYaw = this.yaw;
+    if (faceYaw !== undefined) {
+      const d = wrap(faceYaw - this.yaw);
+      const cap = MOTOR.turnCapRad * DT;
+      this.yaw = wrap(this.yaw + Math.max(-cap, Math.min(cap, d)));
+    }
+    const dx = next.x - this.sole.x,
+      dy = next.y - this.sole.y,
+      dz = next.z - this.sole.z;
+    this.sole = { ...next };
+    this.body.setNextKinematicTranslation(this.sole);
+    this.vx = dx / DT;
+    this.vy = dy / DT;
+    this.vz = dz / DT;
+    this.stable = false;
+    this.grounded = false;
+    this.coyote = 0;
+    this.jumpBuffer = 0;
+    this.t = {
+      ...this.t,
+      tick: this.tick,
+      sole: [this.sole.x, this.sole.y, this.sole.z],
+      yaw: this.yaw,
+      vel: [this.vx, this.vy, this.vz],
+      actualSpeed: Math.hypot(dx, dz) / DT,
+      commandedSpeed: 0,
+      state,
+      grounded: false,
+      groundAngleDeg: null,
+      groundNormal: null,
+      groundOwner: null,
+      crouched: this.crouched,
+      standBlocked: false,
+      jumpedThisTick: false,
+      landedThisTick: false,
+      landingSpeed: 0,
+      ceilingHit: false,
+      collisions: [],
+      ...extra,
+    };
+    return this.t;
+  }
+
+  /** Hand control back to locomotion after a traversal action. */
+  endTraversal(landed: boolean) {
+    this.vx = this.vy = this.vz = 0;
+    this.stable = landed;
+    this.grounded = landed;
+    this.jumpConsumed = !landed;
+    this.prevJumpHeld = true; // the button that ended the action must be released before it can jump
+  }
+
+  setCrouched(on: boolean) {
+    if (on !== this.crouched) this.setCrouch(on);
+  }
+
   /** Clear any velocity (used when input is cleared on blur/suspend). */
   halt() {
     this.vx = this.vz = 0;
     this.jumpBuffer = 0;
   }
 
-  private setCrouch(on: boolean) {
+  setCrouch(on: boolean) {
     const R = this.y.R;
     if (on) {
       this.collider.setShape(new R.Capsule(CAPSULE.crouchHalfSegment, CAPSULE.radius));
@@ -263,6 +332,9 @@ export class Motor {
 
     this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
     const mv = this.ctrl.computedMovement();
+    // Autostep may only lift while the character is trying to travel horizontally.
+    // (Rapier can report a step-up with zero planar intent, e.g. on a stance change beside a wall.)
+    if (Math.hypot(desired.x, desired.z) < 1e-5 && desired.y <= 0 && mv.y > 1e-3) mv.y = 0;
     const collisions: string[] = [];
     const wallNormals: { x: number; z: number }[] = [];
     const climbCos = Math.cos(MOTOR.maxSlopeClimb);
@@ -372,6 +444,11 @@ export class Motor {
       landingSpeed,
       ceilingHit,
       collisions,
+      action: null,
+      actionT: 0,
+      anchorId: null,
+      hands: null,
+      wallNormal: null,
     };
     return this.t;
   }

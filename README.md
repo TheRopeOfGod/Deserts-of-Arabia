@@ -4,7 +4,7 @@ A fictional historical survival adventure, built for desktop browsers. All story
 
 Stack (Architecture.md, Decision 01): Three.js + TypeScript + Rapier 3D (WASM) + Vite.
 
-This checkout holds **ticket A0**: the measured movement test yard. It is a test-only scene. The player is a labelled diagnostic capsule until Sami's approved rig passes A1 (see `docs/A1_ASSET_CONTRACT.md`).
+This checkout holds **ticket A0**: the measured movement test yard. It is a test-only scene. The player is a labelled diagnostic mannequin/capsule (not Sami) until Sami's approved rig passes A1 (see `docs/A1_ASSET_CONTRACT.md`).
 
 ## Run
 
@@ -21,6 +21,7 @@ Click the view to capture the mouse. Input clears and the simulation pauses when
 | URL query | What it shows |
 |---|---|
 | `?replay=showcase&loop=1` | Tour of the fixtures |
+| `?replay=climb_showcase&loop=1` | Provisional climbing: lip, roof hang/pull-up, drop, refusals, ladder, vault |
 | `?replay=m01_jog` (`m01_walk`, `m01_sprint`) | 10 m fixed-input runs on the strip |
 | `?replay=m01_jog&fps=30` (or `60`, `120`) | Same replay at a capped display rate; physics stays 60 Hz |
 | `?replay=m02_crouch_tunnel` | Crouch under the 1.40 m ceiling; standing up is refused inside |
@@ -33,6 +34,8 @@ Click the view to capture the mouse. Input clears and the simulation pauses when
 The full list is in the in-game Replay menu and in `src/simulation/replays.ts`. Replays use fixed-step input playback: the script is sampled once per 1/60 s tick, so the result is identical at any display rate.
 
 ### Controls (remappable with F2; crouch can be toggle or hold)
+
+**Climb (provisional):** Space at the 1.80 m wall · jump at the 2.60 m roof to catch → Space/W up, C let go · Space at the ladder, then W/S · Space while running at the rail to vault. M switches between the mannequin and the capsule.
 
 WASD move (camera-relative) · mouse orbit · Shift sprint · Q walk toggle · Space jump · C crouch · E door · RMB hold / V toggle: precision (face the camera focus, back/strafe speeds) · F1 collision overlay · F3 HUD · 1 / 2 follow / side camera · R respawn
 

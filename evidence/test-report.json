@@ -4,12 +4,12 @@
     "os": "Linux 6.18.44-fc-v1478 x64",
     "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "physicsHz": 60,
-    "commit": "7ce4eee",
-    "date": "2026-12-10T10:36:00.615Z"
+    "commit": "126b1f6+dirty",
+    "date": "2026-12-10T12:41:24.899Z"
   },
   "counts": {
-    "PASS": 45,
-    "UNVERIFIED": 6
+    "PASS": 56,
+    "UNVERIFIED": 7
   },
   "results": [
     {
@@ -409,18 +409,114 @@
     {
       "gate": "M05",
       "id": "M05-catch",
-      "name": "Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation",
-      "status": "UNVERIFIED",
-      "expected": "needs hang/mantle clips with baked pelvis curve + hand bones",
-      "observed": "UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3)"
+      "name": "Jump → reach → catch → hang on open roof (20 jittered runs)",
+      "status": "PASS",
+      "expected": "≥19/20 hang, 0 penetrating ticks",
+      "observed": "20/20 hang, penetrating ticks 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-catch-blocked",
+      "name": "Invalid catch: blocked roof",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 hang, penetrating ticks 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-catch-over",
+      "name": "Invalid catch: overreach 3.40 m",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 hang, penetrating ticks 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-catch-angled",
+      "name": "Invalid catch: angled edge",
+      "status": "PASS",
+      "expected": "0/20",
+      "observed": "0/20 hang, penetrating ticks 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-mantle",
+      "name": "Hang → explicit Space → mantle onto roof; continuous (no single-tick relocation)",
+      "status": "PASS",
+      "expected": "standing on roof, max per-tick move ≤ 0.12 m, no penetration",
+      "observed": "end (26.58, 2.62, -0.00) ground; max step 0.092 m; penetrating 0; air→ground→air→reach→hang→mantle→ground"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-hands",
+      "name": "Hands locked to the lip while hanging",
+      "status": "PASS",
+      "expected": "≤ 0.03 m from authored lip",
+      "observed": "0.0000 m (anchor-locked; visual hand bones need the rig)"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-mantle-low",
+      "name": "Space at 1.80 m wall → mantle_low (20 jittered runs)",
+      "status": "PASS",
+      "expected": "≥19/20 on top, no penetration",
+      "observed": "20/20, penetrating ticks 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-drop",
+      "name": "C drops; same-anchor lockout blocks instant regrab; a new jump regrabs",
+      "status": "PASS",
+      "expected": "falls to ground, no auto-regrab, later jump catches",
+      "observed": "after drop: air→ground; later regrab=true"
     },
     {
       "gate": "M06",
-      "id": "M06-all",
-      "name": "Ladder, rock chain, low vault, interrupted mantle, save while hanging",
+      "id": "M06-interrupt",
+      "name": "Interrupt mantle with a blocker appearing mid-action (20×)",
+      "status": "PASS",
+      "expected": "20/20 interrupted; all end in valid hang or safe ground, never inside geometry",
+      "observed": "20/20 interrupted, 20/20 safe; outcomes ground×20"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-ladder",
+      "name": "Ladder: Space attaches; climb to top exits onto roof; climb down exits at bottom",
+      "status": "PASS",
+      "expected": "top at 4.0 m; back on ground; no penetration",
+      "observed": "top end y 4.015; bottom end y 0.015; max step 0.095; penetrating 0"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-vault",
+      "name": "Low vault over 0.75 m rail while running (clear takeoff/top/landing swept)",
+      "status": "PASS",
+      "expected": "lands beyond rail, no penetration",
+      "observed": "end x 27.046; air→ground→vault→ground; penetrating 0"
+    },
+    {
+      "gate": "M05",
+      "id": "M05-visual",
+      "name": "Catch/hang/mantle with authored clips: hand bones planted, no root snap",
       "status": "UNVERIFIED",
-      "expected": "ladder_up/down, vault curve, mantle curves; save system (ticket E)",
-      "observed": "UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves"
+      "expected": "authored ledge_reach/hang/mantle clips + baked pelvis curves",
+      "observed": "UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-rock",
+      "name": "Rough rock hold chain",
+      "status": "UNVERIFIED",
+      "expected": "hold-contact clips",
+      "observed": "UNVERIFIED: holds authored in the yard; chain climbing not implemented"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-save",
+      "name": "Save while hanging reloads at safe anchor",
+      "status": "UNVERIFIED",
+      "expected": "save system (ticket E)",
+      "observed": "UNVERIFIED: persistence not in scope until ticket E"
     },
     {
       "gate": "A0",

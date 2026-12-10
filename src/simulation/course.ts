@@ -195,8 +195,8 @@ export const LIPS = {
   blocked: { id: 'roof_blocked_260', z: 4, h: 2.6 },
   over: { id: 'lip_over_340', z: 8, h: 3.4 },
 };
-lipFixture(LIPS.low.id, LIPS.low.z, LIPS.low.h, 3, 1.2, 'LIP 1.80 m', 'reach from standing');
-lipFixture(LIPS.roof.id, LIPS.roof.z, LIPS.roof.h, 3, 1.2, 'OPEN ROOF 2.60 m', 'reach on jump');
+lipFixture(LIPS.low.id, LIPS.low.z, LIPS.low.h, 3, 1.2, 'LIP 1.80 m', 'Space at the wall: climb up');
+lipFixture(LIPS.roof.id, LIPS.roof.z, LIPS.roof.h, 3, 1.2, 'OPEN ROOF 2.60 m', 'jump to catch · Space/W up · C drop');
 lipFixture(LIPS.blocked.id, LIPS.blocked.z, LIPS.blocked.h, 3, 1.2, 'BLOCKED ROOF 2.60 m', 'no clearance behind lip');
 box('roof_blocker', [CLIMB_X + 0.35, LIPS.blocked.h + 0.6, LIPS.blocked.z], [0.15, 0.6, 1.2], 'blocker', 0x6e5d4b);
 lipFixture(LIPS.over.id, LIPS.over.z, LIPS.over.h, 3, 1.2, 'OVERREACH 3.40 m', 'must be refused');
@@ -215,13 +215,13 @@ box(ANGLED.id, ANGLED.center, [0.4, 1.0, 1.4], 'roof', PLASTER, ANGLED.rotY);
 
 // Low vault rail (0.75 m) — vault action needs authored curve; fixture only.
 box('rail_vault_075', [CLIMB_X + 0.125, 0.375, -8], [0.125, 0.375, 1.5], 'rail', 0x9c8c74);
-label('RAIL 0.75 m', [CLIMB_X - 0.4, 1.3, -8], 'vault: needs authored curve');
+label('RAIL 0.75 m', [CLIMB_X - 0.4, 1.3, -8], 'Space while running: vault (provisional)');
 
 // Ladder on a 4 m wall.
 box('ladder_wall', [CLIMB_X + 1.5, 2, -12], [1.5, 2, 1.2], 'wall');
-box('ladder', [CLIMB_X - 0.06, 2.1, -12], [0.06, 2.1, 0.3], 'ladder', 0x6b4f35);
+box('ladder', [CLIMB_X - 0.06, 2.0, -12], [0.06, 2.0, 0.3], 'ladder', 0x6b4f35);
 ladders.push({ id: 'ladder_main', bottom: [CLIMB_X - 0.12, 0, -12], top: [CLIMB_X - 0.12, 4, -12], rungSpacing: 0.3, faceNormal: [-1, 0, 0], owner: 'ladder' });
-label('LADDER 4 m · rungs 0.30', [CLIMB_X - 0.4, 4.5, -12], 'climb: needs clips');
+label('LADDER 4 m · rungs 0.30', [CLIMB_X - 0.4, 4.5, -12], 'Space to grab · W/S · C let go');
 
 // Rough tagged rock with an authored hold chain.
 box('rock_a', [CLIMB_X + 1.0, 1.0, -16], [1.0, 1.0, 1.3], 'rock', ROCK, deg(8));

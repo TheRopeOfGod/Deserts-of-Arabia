@@ -39,7 +39,7 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 | 3 | Interpolated render; no renderer or bone moves the capsule | prev/current sole + yaw are lerped by the accumulator alpha; render code only reads physics state |
 | 7 | Read-only debug overlay: ground normal, actual speed, clip/phase, foot drift, capsule, camera casts | HUD + F1 overlay: Rapier collider wireframes, ground-normal ray, camera cast line, ledge hands and lip. Clip/phase and foot drift show "n/a: A1 open". |
 
-## Test results (`evidence/test-report.md`): 45 pass · 0 fail · 6 unverified
+## Test results (`evidence/test-report.md`): 56 pass · 0 fail · 7 unverified (see the addendum for the climbing tests)
 
 **Passing (capsule level):**
 - **A0:** deterministic replay, bitwise identical. Catch-up clamp and resume-backlog discard. Blur mid-jump lands safely with no extra jump. A 30 s suspended frame causes no catch-up teleport. Door leaf waits while blocked. Wade flag with hysteresis.
@@ -55,6 +55,32 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 - **M05 catch, hang, mantle** need authored hang/mantle clips with baked pelvis curves and hand bones.
 - **M06** (ladder, rock chain, vault, interrupted mantle, save while hanging) needs clips plus vault/mantle root curves; saving is ticket E.
 - **Swim** needs a buoyancy threshold and swim clips; neither is specified.
+
+## Addendum: provisional climbing and diagnostic mannequin (requested 2026-12-10)
+
+**Climbing you can do now**, all in `src/traversal/traversal.ts`:
+- Space at a 1.80 m wall climbs up.
+- Jump at the 2.60 m roof to catch and hang, then Space (or hold W) to pull up, or C to let go. Letting go locks that edge for 0.35 s so you don't instantly re-grab it.
+- Space at the ladder grabs it; W/S climbs, and climbing past the top steps onto the roof.
+- Space while running at the 0.75 m rail vaults it.
+
+**What is real and what is a stand-in:** every move is a continuous capsule sweep, checked every tick. A blocked move returns to a valid hang or a safe fall, and both catching and finishing a pull-up require clearance. The *paths* are provisional: simple staged curves (listed in `PATHS`) stand in for the baked pelvis curves from Sami's clips and get replaced at A3.
+
+**Mannequin:** the default body is a grey diagnostic mannequin (toggle with **M**; the capsule shows as a ghost when the collision overlay is on). It is deliberately neutral, with no garments, face or gear, so Sami's approved design is not approximated. It walks with a procedural gait and 2-bone foot IK, knees always bending forward. While hanging or on the ladder, its hands lock to the authored anchor and rung points. Its foot-drift readout describes the procedural mannequin only; it is **not** M01 evidence.
+
+**New tests (all pass):**
+- Catch on a jump: 20/20.
+- Invalid catches (blocked roof, overreach, angled edge): 0/20 each.
+- Pull-up from hang: maximum movement per tick 0.092 m, so nothing teleports.
+- Hands while hanging: 0.000 m from the lip.
+- Low climb: 20/20.
+- Drop, then same-edge lockout, then a later re-grab: works.
+- Interrupting the pull-up with a blocker 20 times: 20/20 genuine interruptions and 20/20 safe outcomes, never inside geometry.
+- Ladder up and down, and the vault: no penetration.
+
+**Still unverified:** the visual quality of the climbing (needs Sami's clips), rock-chain climbing, and save-while-hanging (ticket E).
+
+**Fix found along the way:** Rapier could autostep 0.28 m with no horizontal input, which happened when standing up beside a wall after a drop. Autostep is now only allowed while the character is trying to move horizontally.
 
 ## Findings and decisions to review
 
@@ -75,7 +101,8 @@ Authored anchors (ledge segments with endpoints, hand separation, top normal and
 
 - `evidence/test-report.md` / `.json`: headless suite with expected vs observed values per test
 - `evidence/browser-check.json`: nested base path load/reload, 30/60/120 fps caps, blur, suspend, 150% scale
-- `evidence/clips/rear_collision_{on,off}.mp4` and `side_collision_{on,off}.mp4`: showcase replay, 30 fps
+- `evidence/clips/rear_collision_{on,off}.mp4` and `side_collision_{on,off}.mp4`: showcase replay (capsule), 30 fps
+- `evidence/clips/climb_rear_collision_{on,off}.mp4`: provisional climbing with the diagnostic mannequin
   - These are **frame-stepped captures**. The game advances exactly 1/30 s per encoded frame, so playback runs at game speed, but they are not real-time performance captures (software rendering here runs at roughly 1–8 fps). Real-time captures on target hardware are **unverified**.
 - `evidence/build.log` · `evidence/licenses.md` (shipped: three MIT, Rapier Apache-2.0; no third-party art) · `evidence/hud-150pct.png`
 

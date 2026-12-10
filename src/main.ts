@@ -11,7 +11,8 @@ import { initPhysics } from './simulation/world';
 import { YardSim } from './simulation/yardSim';
 import { ReplayDriver } from './simulation/replayDriver';
 import { REPLAYS, replayById } from './simulation/replays';
-import { YardScene } from './ui/scene';
+import { YardScene, textSprite } from './ui/scene';
+import { Mannequin } from './ui/mannequin';
 import './ui/style.css';
 
 const params = new URLSearchParams(location.search);
@@ -20,6 +21,7 @@ const FPS_CAP = Number(params.get('fps') ?? 0);
 let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
 let overlayOn = params.get('overlay') !== '0';
 let collisionOn = params.get('collision') !== '0';
+let body: 'mannequin' | 'capsule' = params.get('body') === 'capsule' ? 'capsule' : 'mannequin';
 
 const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
 
@@ -30,6 +32,11 @@ async function boot() {
 
   const sim = new YardSim(SPAWN.pos, SPAWN.yaw);
   const ys = new YardScene(sim.yard);
+  const mtag = textSprite('DIAGNOSTIC MANNEQUIN', 'not Sami · placeholder until A1', '#ffd9a0');
+  mtag.scale.multiplyScalar(0.27);
+  const mannequin = new Mannequin(mtag);
+  ys.scene.add(mannequin.group);
+  const prevInterp = new THREE.Vector3();
   const canvas = $('#view') as unknown as HTMLCanvasElement;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: CAPTURE });
   renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
@@ -134,9 +141,10 @@ async function boot() {
       e.preventDefault();
       overlayOn = !overlayOn;
     }
+    if (e.code === 'KeyM') body = body === 'mannequin' ? 'capsule' : 'mannequin';
     if (e.code === 'Digit1') view = 'follow';
     if (e.code === 'Digit2') view = 'side';
-    if (e.code === 'KeyR' && !driver) sim.motor.teleport(SPAWN.pos, SPAWN.yaw);
+    if (e.code === 'KeyR' && !driver) sim.teleport(SPAWN.pos, SPAWN.yaw);
   });
 
   // ── frame ──
@@ -166,6 +174,16 @@ async function boot() {
 
     ys.player.position.copy(interp);
     ys.player.rotation.y = yaw;
+    // Body display: mannequin (capsule shown as wireframe ghost when the collision overlay is on) or capsule.
+    const showMannequin = body === 'mannequin';
+    mannequin.group.visible = showMannequin;
+    ys.player.visible = !showMannequin || collisionOn;
+    (ys.capsuleStand.material as THREE.MeshStandardMaterial).opacity = showMannequin ? 0.18 : 0.9;
+    (ys.capsuleStand.material as THREE.MeshStandardMaterial).depthWrite = !showMannequin;
+    ys.player.getObjectByName('tag')!.visible = !showMannequin;
+    if (m.t && showMannequin) mannequin.update(interp, yaw, m.t, Math.hypot(interp.x - prevInterp.x, interp.z - prevInterp.z));
+    prevInterp.copy(interp);
+    if (m.t?.action === 'drop') input.crouchOn = false; // C used to let go should not leave a toggled crouch
     ys.capsuleStand.visible = !m.crouched;
     ys.capsuleCrouch.visible = m.crouched;
     ys.player.getObjectByName('tag')!.position.y = (m.crouched ? 1.16 : 1.72) + 0.28;
@@ -187,7 +205,11 @@ async function boot() {
       camera.lookAt(sp.pivot[0], sp.pivot[1] - 0.45, sp.pivot[2]);
     }
     // Labels never block the view: hide any within 2.5 m of the camera.
-    for (const l of ys.labelSprites) l.visible = l.position.distanceTo(camera.position) > 2.5;
+    for (const l of ys.labelSprites) {
+      l.visible = l.position.distanceTo(camera.position) > 2.5;
+      const near = Math.hypot(l.position.x - interp.x, l.position.z - interp.z) < 2.4;
+      (l.material as THREE.SpriteMaterial).opacity = near ? 0.25 : 1;
+    }
     ys.sun.position.set(interp.x - 12, 22, interp.z + 9);
     ys.sun.target.position.copy(interp);
 
@@ -219,6 +241,13 @@ async function boot() {
     $('#paused').style.display = sim.paused && !driver && !CAPTURE ? '' : 'none';
   }
 
+  const hint = (t: NonNullable<typeof sim.motor.t>) => {
+    if (t.state === 'hang') return 'Space or hold W: climb up · C: let go';
+    if (t.state === 'ladder') return 'W / S: climb · C: let go';
+    if (t.state === 'ground' && ledge?.ok) return 'Space: climb onto this edge';
+    if (t.state === 'ground' && ledge && /reach/.test(ledge.reason)) return 'too high to reach from standing: jump at it';
+    return 'walk to a labelled wall, ladder (Space) or rail (Space while running)';
+  };
   const fmt = (n: number | null | undefined, d = 2) => (n === null || n === undefined ? '—' : n.toFixed(d));
   function drawOverlay(pose: ReturnType<CameraRig['update']>) {
     const t = sim.motor.t;
@@ -233,9 +262,11 @@ async function boot() {
       `contacts ${t.collisions.join(', ') || '—'}`,
       `camera arm ${fmt(pose.arm)} / ${CAMERA.armLength} m${pose.hit ? ` · cast hit ${pose.hit}` : ''}${pose.pivotClamped ? ' · pivot clamped' : ''}`,
       `ledge query: ${ledge ? (ledge.ok ? `<span class="ok">eligible ${ledge.anchorId} @ ${fmt(ledge.heightAboveSole)} m</span>` : ledge.reason) : '—'}`,
-      `clip / phase: <span class="warn">none — no authorised rig or clips (A1 gate open)</span>`,
-      `planted-foot drift: n/a (needs contact-tagged clips)`,
-      `jumps ${t.jumps} · view ${view} · collision overlay ${collisionOn ? 'on' : 'off'}`,
+      `traversal: ${t.action ? `<b>${t.action}</b>${t.anchorId ? ' @ ' + t.anchorId : ''} ${t.actionT ? fmt(t.actionT * 100, 0) + '%' : ''}` : '—'} · <span class="warn">provisional paths (no authored curves)</span> · last: ${sim.traversal.lastEvent || '—'}`,
+      `hint: ${hint(t)}`,
+      `clip / phase: <span class="warn">${body === 'mannequin' ? `procedural diagnostic gait, phase ${fmt((mannequin.phase / (2 * Math.PI)) * 100, 0)}%` : 'none'} — no authorised rig or clips (A1 gate open)</span>`,
+      `planted-foot drift: ${body === 'mannequin' ? fmt(mannequin.footDrift, 3) + ' m (procedural mannequin, not M01 evidence)' : 'n/a'}`,
+      `jumps ${t.jumps} · view ${view} · body ${body} (M) · collision overlay ${collisionOn ? 'on' : 'off'}`,
     ];
     $('#stats').innerHTML = lines.join('<br>');
   }
@@ -265,6 +296,7 @@ async function boot() {
     setView: (v: 'follow' | 'side') => (view = v),
     setCollision: (on: boolean) => (collisionOn = on),
     setOverlay: (on: boolean) => (overlayOn = on),
+    setBody: (b: 'mannequin' | 'capsule') => (body = b),
     telemetry: () => ({ ...sim.motor.t, paused: sim.paused, replay: driver ? { id: driver.replay.id, t: driver.t, duration: driver.duration } : null }),
     suspend: (r: string) => sim.suspend(r),
     resume: () => sim.resume(),

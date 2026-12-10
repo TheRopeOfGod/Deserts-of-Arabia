@@ -8,6 +8,7 @@ import { neutralIntent, type Intent } from '../src/input/intent';
 import type { MotorTelemetry } from '../src/motor/motor';
 import { CameraRig } from '../src/camera/cameraRig';
 import { queryLedge } from '../src/traversal/ledgeQuery';
+import { STATIC_GROUPS } from '../src/simulation/world';
 import { ANGLED, CLIMB_X, LIPS, RAMP_RISE, RAMP_X0, STEPS, TUNNEL, type Vec3 } from '../src/simulation/course';
 import { initPhysics, QUERY_WORLD } from '../src/simulation/world';
 import { YardSim } from '../src/simulation/yardSim';
@@ -366,11 +367,130 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     }
     rec('M05', 'M05-q-angled-aligned', 'Same angled edge, approached square-on: eligible', ok >= 19, '≥19/20', `${ok}/20`);
   }
-  rec('M05', 'M05-catch', 'Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation', null, 'needs hang/mantle clips with baked pelvis curve + hand bones', 'UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3)');
 }
 
-// ═════ M06 / misc ═════
-rec('M06', 'M06-all', 'Ladder, rock chain, low vault, interrupted mantle, save while hanging', null, 'ladder_up/down, vault curve, mantle curves; save system (ticket E)', 'UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves');
+// ═════ M05 / M06 — provisional traversal (swept capsule; diagnostic paths, not authored clips) ═════
+{
+  let seed = 99;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) % 2 ** 31) / 2 ** 31) * 2 - 1;
+  type Run = { sim: YardSim; states: string[]; pen: number; maxStep: number; reachedHang: boolean; end: Vec3 };
+  const drive = (start: Vec3, yaw: number, n: number, script: (i: number, sim: YardSim) => Partial<Intent>, onTick?: (i: number, sim: YardSim) => void): Run => {
+    const sim = new YardSim(start, yaw);
+    let pen = 0,
+      maxStep = 0,
+      reachedHang = false;
+    const states: string[] = [];
+    let prev = sim.motor.sole;
+    for (let i = 0; i < n; i++) {
+      onTick?.(i, sim);
+      const t = sim.tick(it({ camYaw: yaw, ...script(i, sim) }));
+      if (i > 2) maxStep = Math.max(maxStep, Math.hypot(t.sole[0] - prev.x, t.sole[1] - prev.y, t.sole[2] - prev.z));
+      prev = { ...sim.motor.sole };
+      if (sim.traversal.penetrating()) pen++;
+      if (t.state === 'hang') reachedHang = true;
+      const st = t.state;
+      if (states[states.length - 1] !== st) states.push(st);
+    }
+    return { sim, states, pen, maxStep, reachedHang, end: [...sim.t.sole] as Vec3 };
+  };
+  const jumpAt = (z: number, i0 = 45) => (i: number) => ({ moveZ: i < i0 + 5 ? 1 : 0, gait: 'walk' as const, jump: i === i0 || i === i0 + 1 });
+  const trial = (z: number, n = 20) => {
+    let hang = 0,
+      pen = 0;
+    for (let k = 0; k < n; k++) {
+      const r = drive([CLIMB_X - 1.6 + rnd() * 0.08, 0, z + rnd() * 0.5], E + deg(6) * rnd(), 110, jumpAt(z, 44 + Math.round(rnd() * 2)));
+      if (r.reachedHang) hang++;
+      pen += r.pen;
+    }
+    return { hang, pen };
+  };
+  const ok = trial(LIPS.roof.z);
+  rec('M05', 'M05-catch', 'Jump → reach → catch → hang on open roof (20 jittered runs)', ok.hang >= 19 && ok.pen === 0, '≥19/20 hang, 0 penetrating ticks', `${ok.hang}/20 hang, penetrating ticks ${ok.pen}`);
+  for (const [id, z, name] of [
+    ['M05-catch-blocked', LIPS.blocked.z, 'blocked roof'],
+    ['M05-catch-over', LIPS.over.z, 'overreach 3.40 m'],
+    ['M05-catch-angled', ANGLED.center[2], 'angled edge'],
+  ] as const) {
+    const r = trial(z);
+    rec('M05', id, `Invalid catch: ${name}`, r.hang === 0 && r.pen === 0, '0/20', `${r.hang}/20 hang, penetrating ticks ${r.pen}`);
+  }
+  {
+    const r = drive([CLIMB_X - 1.6, 0, LIPS.roof.z], E, 240, (i) => ({ ...jumpAt(0)(i), jump: i === 45 || i === 46 || i === 130 }));
+    const handsOk = (() => {
+      const s2 = new YardSim([CLIMB_X - 1.6, 0, LIPS.roof.z], E);
+      let worst = 0;
+      for (let i = 0; i < 125; i++) {
+        const t = s2.tick(it(jumpAt(0)(i)));
+        if (t.state === 'hang' && t.hands) for (const h of t.hands) worst = Math.max(worst, Math.abs(h[1] - LIPS.roof.h), Math.abs(h[0] - CLIMB_X));
+      }
+      return worst;
+    })();
+    const onTop = Math.abs(r.end[1] - LIPS.roof.h - CAPSULE.skin) < 0.03 && r.end[0] > CLIMB_X + 0.2 && r.sim.t.state === 'ground';
+    rec('M05', 'M05-mantle', 'Hang → explicit Space → mantle onto roof; continuous (no single-tick relocation)', onTop && r.pen === 0 && r.maxStep <= 0.12, 'standing on roof, max per-tick move ≤ 0.12 m, no penetration', `end (${r.end.map((x) => f(x, 2)).join(', ')}) ${r.sim.t.state}; max step ${f(r.maxStep)} m; penetrating ${r.pen}; ${r.states.join('→')}`);
+    rec('M05', 'M05-hands', 'Hands locked to the lip while hanging', handsOk <= 0.03, '≤ 0.03 m from authored lip', `${f(handsOk, 4)} m (anchor-locked; visual hand bones need the rig)`);
+  }
+  {
+    let okN = 0,
+      pen = 0;
+    for (let k = 0; k < 20; k++) {
+      const r = drive([CLIMB_X - 1.2 + rnd() * 0.1, 0, LIPS.low.z + rnd() * 0.5], E + deg(8) * rnd(), 140, (i) => ({ moveZ: i < 40 ? 1 : 0, gait: 'walk', jump: i === 50 }));
+      if (Math.abs(r.end[1] - LIPS.low.h - CAPSULE.skin) < 0.03) okN++;
+      pen += r.pen;
+    }
+    rec('M05', 'M05-mantle-low', 'Space at 1.80 m wall → mantle_low (20 jittered runs)', okN >= 19 && pen === 0, '≥19/20 on top, no penetration', `${okN}/20, penetrating ticks ${pen}`);
+  }
+  {
+    // Drop then immediate regrab attempt of the same anchor while falling past it.
+    const r = drive([CLIMB_X - 1.6, 0, LIPS.roof.z], E, 200, (i) => ({ ...jumpAt(0)(i), crouch: i >= 110 && i < 112, jump: i === 45 || i === 46 }));
+    const after = r.states.slice(r.states.indexOf('hang') + 1);
+    const regrabbed = after.includes('hang') || after.includes('reach');
+    const r2 = drive([CLIMB_X - 1.6, 0, LIPS.roof.z], E, 260, (i) => ({ ...jumpAt(0)(i), crouch: i >= 110 && i < 112, jump: i === 45 || i === 46 || i === 170 || i === 171 }));
+    const regrabLater = r2.states.filter((s) => s === 'hang').length >= 2;
+    rec('M05', 'M05-drop', 'C drops; same-anchor lockout blocks instant regrab; a new jump regrabs', !regrabbed && Math.abs(r.end[1] - CAPSULE.skin) < 0.03 && regrabLater && r.pen + r2.pen === 0, 'falls to ground, no auto-regrab, later jump catches', `after drop: ${after.join('→')}; later regrab=${regrabLater}`);
+  }
+  {
+    // Interrupt the mantle 20 times with a blocker appearing in its path at a random tick.
+    let safe = 0,
+      interrupted = 0,
+      endedInside = 0,
+      outcomes = new Map<string, number>();
+    for (let k = 0; k < 20; k++) {
+      const at = 131 + Math.floor(((rnd() + 1) / 2) * 28); // during the rise, before the body crosses the lip
+      let blocker: import('@dimforge/rapier3d-compat').Collider | null = null;
+      const r = drive([CLIMB_X - 1.6, 0, LIPS.roof.z], E, 300, (i) => ({ ...jumpAt(0)(i), jump: i === 45 || i === 46 || i === 130 }), (i, sim) => {
+        if (i >= at && !blocker && sim.motor.sole.x < CLIMB_X - 0.05) {
+          // a moving blocker arrives on the roof while the body is still in front of the lip
+          const R = sim.yard.R;
+          blocker = sim.yard.world.createCollider(R.ColliderDesc.cuboid(0.4, 0.5, 1.0).setTranslation(CLIMB_X + 0.75, LIPS.roof.h + 0.5, LIPS.roof.z).setCollisionGroups(STATIC_GROUPS));
+          sim.yard.owners.set(blocker.handle, 'test_blocker');
+        }
+      });
+      const last = r.states[r.states.length - 1];
+      const key = r.states.includes('mantle') ? `${last}` : 'mantle not started';
+      outcomes.set(key, (outcomes.get(key) ?? 0) + 1);
+      if (r.pen === 0 && (last === 'hang' || last === 'ground')) safe++;
+      if (/blocked/.test(r.sim.traversal.lastEvent)) interrupted++;
+      if (process.env.DOA_VERBOSE) console.log('interrupt', k, 'at', at, r.states.join('→'), r.end, 'pen', r.pen, r.sim.traversal.lastEvent, r.sim.t.groundOwner, r.sim.t.groundAngleDeg);
+      if (r.sim.traversal.penetrating()) endedInside++;
+    }
+    rec('M06', 'M06-interrupt', 'Interrupt mantle with a blocker appearing mid-action (20×)', safe === 20 && interrupted === 20 && endedInside === 0, '20/20 interrupted; all end in valid hang or safe ground, never inside geometry', `${interrupted}/20 interrupted, ${safe}/20 safe; outcomes ${[...outcomes].map(([k, v]) => `${k}×${v}`).join(', ')}`);
+  }
+  {
+    const r = drive([CLIMB_X - 1.2, 0, -12], E, 420, (i) => ({ moveZ: i < 25 ? 1 : i > 40 && i < 300 ? 1 : 0, gait: 'walk', jump: i === 30 }));
+    const up = Math.abs(r.end[1] - 4 - CAPSULE.skin) < 0.03 && r.end[0] > CLIMB_X;
+    const d = drive([CLIMB_X - 1.2, 0, -12], E, 330, (i) => ({ moveZ: i < 25 ? 1 : i > 40 && i < 120 ? 1 : i >= 130 && i < 300 ? -1 : 0, gait: 'walk', jump: i === 30 }));
+    const down = d.states.includes('ladder') && Math.abs(d.end[1] - CAPSULE.skin) < 0.03;
+    rec('M06', 'M06-ladder', 'Ladder: Space attaches; climb to top exits onto roof; climb down exits at bottom', up && down && r.pen + d.pen === 0 && r.maxStep <= 0.12, 'top at 4.0 m; back on ground; no penetration', `top end y ${f(r.end[1])}; bottom end y ${f(d.end[1])}; max step ${f(r.maxStep)}; penetrating ${r.pen + d.pen}`);
+  }
+  {
+    const r = drive([CLIMB_X - 2.6, 0, -8], E, 140, (i) => ({ moveZ: i < 90 ? 1 : 0, gait: 'jog', jump: i === 46 }));
+    const over = r.end[0] > CLIMB_X + 0.25 + CAPSULE.radius && r.states.includes('vault');
+    rec('M06', 'M06-vault', 'Low vault over 0.75 m rail while running (clear takeoff/top/landing swept)', over && r.pen === 0 && Math.abs(r.end[1] - CAPSULE.skin) < 0.03, 'lands beyond rail, no penetration', `end x ${f(r.end[0])}; ${r.states.join('→')}; penetrating ${r.pen}`);
+  }
+}
+rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
+rec('M06', 'M06-rock', 'Rough rock hold chain', null, 'hold-contact clips', 'UNVERIFIED: holds authored in the yard; chain climbing not implemented');
+rec('M06', 'M06-save', 'Save while hanging reloads at safe anchor', null, 'save system (ticket E)', 'UNVERIFIED: persistence not in scope until ticket E');
 {
   // Door leaf waits when blocked.
   const sim = new YardSim([5.55, 0, -19.05], -E);

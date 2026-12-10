@@ -3,6 +3,7 @@ import { neutralIntent, type Intent } from '../input/intent';
 import { Motor, type MotorTelemetry } from '../motor/motor';
 import { SPAWN, type Vec3 } from './course';
 import { buildYard, stepDoors, type YardWorld } from './world';
+import { Traversal } from '../traversal/traversal';
 
 /** Fixed-step accumulator: 1/60 s ticks, ≤4 catch-up ticks per frame, backlog discarded on resume. */
 export class FixedStepper {
@@ -32,6 +33,7 @@ export class FixedStepper {
 export class YardSim {
   yard: YardWorld;
   motor: Motor;
+  traversal: Traversal;
   stepper = new FixedStepper();
   paused = false;
   private prevInteract = false;
@@ -40,6 +42,7 @@ export class YardSim {
   constructor(start: Vec3 = SPAWN.pos, yaw = SPAWN.yaw) {
     this.yard = buildYard();
     this.motor = new Motor(this.yard, start, yaw);
+    this.traversal = new Traversal(this.yard, this.motor);
     this.yard.world.step();
   }
 
@@ -52,7 +55,11 @@ export class YardSim {
     if (it.interact && !this.prevInteract) this.interact();
     this.prevInteract = it.interact;
     stepDoors(this.yard, this.motor.collider);
-    const t = this.motor.step(it);
+    let t = this.traversal.pre(it);
+    if (!t) {
+      t = this.motor.step(it);
+      this.traversal.post(t);
+    }
     this.yard.world.step();
     return t;
   }
@@ -66,6 +73,13 @@ export class YardSim {
       onTick?.(t);
     }
     return n;
+  }
+
+  /** Reposition (respawn / replay cut): cancels any traversal action. */
+  teleport(p: Vec3, yaw: number) {
+    this.traversal.action = null;
+    this.motor.setCrouched(false);
+    this.motor.teleport(p, yaw);
   }
 
   /** Pointer unlock / tab blur: clear held actions and pause. */

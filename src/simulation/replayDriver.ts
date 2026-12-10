@@ -20,7 +20,7 @@ export class ReplayDriver {
   note = '';
   readonly duration: number;
   constructor(public sim: YardSim, public replay: Replay, public mode: 'tick' | 'frame' = 'tick') {
-    sim.motor.teleport(replay.start.pos, replay.start.yaw);
+    sim.teleport(replay.start.pos, replay.start.yaw);
     sim.yard.world.step();
     this.duration = replayDuration(replay);
     this.intent = sampleReplay(replay, 0).intent;
@@ -34,10 +34,11 @@ export class ReplayDriver {
       this.seg = s.seg;
       const seg = this.replay.segs[s.seg];
       if (seg?.teleport) {
-        this.sim.motor.teleport(seg.teleport.pos, seg.teleport.yaw);
+        this.sim.teleport(seg.teleport.pos, seg.teleport.yaw);
         this.sim.yard.world.step();
       }
-      if (seg?.note) this.note = seg.note;
+      const label = seg?.note ?? (seg?.teleport ? this.replay.segs[s.seg + 1]?.note : undefined);
+      if (label) this.note = label;
     }
     this.intent = s.intent;
     this.done = s.done;

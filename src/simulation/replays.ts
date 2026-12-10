@@ -165,4 +165,48 @@ REPLAYS.push({
   ],
 });
 
+// Provisional climbing tour (diagnostic paths until authored clips exist).
+{
+  const c1 = E + deg(35);
+  REPLAYS.push({
+    id: 'climb_showcase',
+    title: 'Climbing (provisional): lip, roof hang/mantle, drop, ladder, vault, refusals',
+    start: { pos: [CLIMB_X - 1.2, 0, LIPS.low.z], yaw: E },
+    camYaw: c1,
+    camPitch: 0.28,
+    segs: [
+      { dur: 0.67, move: toward(E, c1), gait: 'walk', note: '1.80 m lip: Space climbs' },
+      idle(0.15),
+      { dur: 0.05, jump: true },
+      idle(1.6),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.roof.z], yaw: E }, camYaw: c1 },
+      { dur: 0.75, move: toward(E, c1), gait: 'walk', note: '2.60 m roof: jump to catch' },
+      { dur: 0.05, move: toward(E, c1), gait: 'walk', jump: true },
+      idle(1.2, { note: 'hang' }),
+      { dur: 0.05, jump: true, note: 'Space: mantle' },
+      idle(1.5),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.roof.z], yaw: E }, camYaw: E + deg(60) },
+      { dur: 0.75, move: toward(E, E + deg(60)), gait: 'walk', note: 'catch, then C to let go' },
+      { dur: 0.05, move: toward(E, E + deg(60)), gait: 'walk', jump: true },
+      idle(1.0),
+      { dur: 0.1, crouch: true, note: 'C: drop (anchor lockout)' },
+      idle(1.0),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.blocked.z], yaw: E }, camYaw: c1 },
+      { dur: 0.75, move: toward(E, c1), gait: 'walk', note: 'blocked roof: catch refused' },
+      { dur: 0.05, move: toward(E, c1), gait: 'walk', jump: true },
+      idle(1.2),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.2, 0, -12], yaw: E }, camYaw: E + deg(40) },
+      { dur: 0.42, move: toward(E, E + deg(40)), gait: 'walk', note: 'ladder: Space, then W' },
+      { dur: 0.05, jump: true },
+      { dur: 3.4, move: [0, 1] },
+      idle(1.0),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 2.6, 0, -8], yaw: E }, camYaw: E + deg(55) },
+      { dur: 0.75, move: toward(E, E + deg(55)), gait: 'jog', note: 'rail 0.75 m: Space while running' },
+      { dur: 0.05, move: toward(E, E + deg(55)), gait: 'jog', jump: true },
+      { dur: 0.7, move: toward(E, E + deg(55)), gait: 'jog' },
+      idle(0.8),
+    ],
+  });
+}
+
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

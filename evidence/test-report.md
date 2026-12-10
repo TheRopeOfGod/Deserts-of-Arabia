@@ -1,8 +1,8 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `7ce4eee` · 2026-12-10T10:36:00.615Z · Node v22.23.5 · Linux 6.18.44-fc-v1478 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `126b1f6+dirty` · 2026-12-10T12:41:24.899Z · Node v22.23.5 · Linux 6.18.44-fc-v1478 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
 
-**45 pass · 0 fail · 6 unverified**
+**56 pass · 0 fail · 7 unverified**
 
 | Gate | ID | Test | Status | Expected | Observed | Replay |
 |---|---|---|---|---|---|---|
@@ -52,8 +52,20 @@ Commit `7ce4eee` · 2026-12-10T10:36:00.615Z · Node v22.23.5 · Linux 6.18.44-f
 | M05 | M05-q-blocked | Blocked roof (no clearance behind lip) refused | PASS | 0/20 | 0/20 (lip # m > # m reach×20, no clearance behind lip (roof_blocker)×20) |  |
 | M05 | M05-q-angled | Angled edge (50° to approach) refused | PASS | 0/20 | 0/20 (facing #° > #°×20) |  |
 | M05 | M05-q-angled-aligned | Same angled edge, approached square-on: eligible | PASS | ≥19/20 | 20/20 |  |
-| M05 | M05-catch | Catch → hang → mantle; planted hands within 0.03 m; no rooftop relocation | UNVERIFIED | needs hang/mantle clips with baked pelvis curve + hand bones | UNVERIFIED: query layer only; no climbing motion without authored contact clips (A3) |  |
-| M06 | M06-all | Ladder, rock chain, low vault, interrupted mantle, save while hanging | UNVERIFIED | ladder_up/down, vault curve, mantle curves; save system (ticket E) | UNVERIFIED: fixtures and authored anchors/holds are in the yard; actions need clips + root curves |  |
+| M05 | M05-catch | Jump → reach → catch → hang on open roof (20 jittered runs) | PASS | ≥19/20 hang, 0 penetrating ticks | 20/20 hang, penetrating ticks 0 |  |
+| M05 | M05-catch-blocked | Invalid catch: blocked roof | PASS | 0/20 | 0/20 hang, penetrating ticks 0 |  |
+| M05 | M05-catch-over | Invalid catch: overreach 3.40 m | PASS | 0/20 | 0/20 hang, penetrating ticks 0 |  |
+| M05 | M05-catch-angled | Invalid catch: angled edge | PASS | 0/20 | 0/20 hang, penetrating ticks 0 |  |
+| M05 | M05-mantle | Hang → explicit Space → mantle onto roof; continuous (no single-tick relocation) | PASS | standing on roof, max per-tick move ≤ 0.12 m, no penetration | end (26.58, 2.62, -0.00) ground; max step 0.092 m; penetrating 0; air→ground→air→reach→hang→mantle→ground |  |
+| M05 | M05-hands | Hands locked to the lip while hanging | PASS | ≤ 0.03 m from authored lip | 0.0000 m (anchor-locked; visual hand bones need the rig) |  |
+| M05 | M05-mantle-low | Space at 1.80 m wall → mantle_low (20 jittered runs) | PASS | ≥19/20 on top, no penetration | 20/20, penetrating ticks 0 |  |
+| M05 | M05-drop | C drops; same-anchor lockout blocks instant regrab; a new jump regrabs | PASS | falls to ground, no auto-regrab, later jump catches | after drop: air→ground; later regrab=true |  |
+| M06 | M06-interrupt | Interrupt mantle with a blocker appearing mid-action (20×) | PASS | 20/20 interrupted; all end in valid hang or safe ground, never inside geometry | 20/20 interrupted, 20/20 safe; outcomes ground×20 |  |
+| M06 | M06-ladder | Ladder: Space attaches; climb to top exits onto roof; climb down exits at bottom | PASS | top at 4.0 m; back on ground; no penetration | top end y 4.015; bottom end y 0.015; max step 0.095; penetrating 0 |  |
+| M06 | M06-vault | Low vault over 0.75 m rail while running (clear takeoff/top/landing swept) | PASS | lands beyond rail, no penetration | end x 27.046; air→ground→vault→ground; penetrating 0 |  |
+| M05 | M05-visual | Catch/hang/mantle with authored clips: hand bones planted, no root snap | UNVERIFIED | authored ledge_reach/hang/mantle clips + baked pelvis curves | UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3) |  |
+| M06 | M06-rock | Rough rock hold chain | UNVERIFIED | hold-contact clips | UNVERIFIED: holds authored in the yard; chain climbing not implemented |  |
+| M06 | M06-save | Save while hanging reloads at safe anchor | UNVERIFIED | save system (ticket E) | UNVERIFIED: persistence not in scope until ticket E |  |
 | A0 | A0-door | Hinged leaf waits while the capsule is in its swing, then completes | PASS | leaf stops, capsule not pushed, opens once clear | blocked=true, leaf held at 24.0°, capsule moved 0.0001 m, completed=true |  |
 | A0 | A0-water | Shallow water 0.45 m raises wade flag, clears on exit (hysteresis) | PASS | wading inside, not after exit | wading inside=true; after exit=clear |  |
 | A0 | A0-swim | Swim on buoyancy threshold | UNVERIFIED | buoyancy threshold + swim clips | UNVERIFIED: threshold not specified; no swim clips |  |
