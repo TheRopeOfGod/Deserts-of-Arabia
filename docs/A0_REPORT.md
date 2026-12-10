@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Base commit | `90a6d7f` (unmodified production handoff 01) |
+| Base commit | `90a6d7f` (unmodified production handoff 01) · tested commit `7ce4eee` |
 | Branch | `feature/a0-movement-yard` (local; nothing pushed or published) |
 | Stack | Three.js 0.187.0 · Rapier3D-compat 0.21.0 · TypeScript 7.0.2 · Vite 8.4.2 (versions pinned in `package-lock.json`) |
 | Test hardware | Cloud sandbox: Intel Xeon @ 2.10 GHz, 2 vCPU, Ubuntu 24.04, **no GPU**. Chrome for Testing 158.0.8127.107 headless, SwiftShader (software WebGL 2), viewport 1280×720, scale 1.0 and 1.5 |

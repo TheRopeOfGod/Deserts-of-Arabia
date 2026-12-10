@@ -1,16 +1,16 @@
 {
-  "base": "http://127.0.0.1:47821/studio/builds/deserts-of-arabia/a0/",
+  "base": "http://127.0.0.1:47585/studio/builds/deserts-of-arabia/a0/",
   "chrome": "158.0.8127.107",
   "checks": [
     {
       "name": "nested base path load: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 14\u219258; failed requests []"
+      "observed": "ticks 14\u219266; failed requests []"
     },
     {
       "name": "nested base path reload: app boots and ticks",
       "status": "PASS",
-      "observed": "ticks 13\u219257; failed requests []"
+      "observed": "ticks 9\u219257; failed requests []"
     },
     {
       "name": "no console errors after load/reload",
