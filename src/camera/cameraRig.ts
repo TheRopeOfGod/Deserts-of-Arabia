@@ -18,13 +18,14 @@ export interface CameraPose {
 export class CameraRig {
   yaw = 0;
   pitch = 0.25; // radians, positive looks down at the pivot
-  arm: number = CAMERA.armLength;
+  arm: number;
   pivotH: number = CAMERA.pivotHeight;
   pose!: CameraPose;
   private ball: RAPIER.Ball;
 
-  constructor(private y: YardWorld, private exclude: RAPIER.Collider) {
+  constructor(private y: YardWorld, private exclude: RAPIER.Collider, public armLength: number = CAMERA.armLength) {
     this.ball = new y.R.Ball(CAMERA.castRadius);
+    this.arm = armLength;
   }
 
   private cast(from: { x: number; y: number; z: number }, dir: { x: number; y: number; z: number }, len: number) {
@@ -49,8 +50,8 @@ export class CameraRig {
     // Arm direction: behind the camera's forward, raised by pitch.
     const cp = Math.cos(this.pitch);
     const dir = { x: -Math.sin(this.yaw) * cp, y: Math.sin(this.pitch), z: -Math.cos(this.yaw) * cp };
-    const hit = this.cast(pivot, dir, CAMERA.armLength);
-    const target = hit ? Math.max(0.05, hit.toi - 0.02) : CAMERA.armLength;
+    const hit = this.cast(pivot, dir, this.armLength);
+    const target = hit ? Math.max(0.05, hit.toi - 0.02) : this.armLength;
     if (target < this.arm) this.arm = target; // retract immediately
     else this.arm += (target - this.arm) * (1 - Math.exp((-dt * 4.6) / CAMERA.easeBackS)); // ~99% in 0.22 s
 

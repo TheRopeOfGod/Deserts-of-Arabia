@@ -1,0 +1,74 @@
+{
+  "base": "http://127.0.0.1:47821/studio/builds/deserts-of-arabia/a0/",
+  "chrome": "158.0.8127.107",
+  "checks": [
+    {
+      "name": "nested base path load: app boots and ticks",
+      "status": "PASS",
+      "observed": "ticks 14\u219258; failed requests []"
+    },
+    {
+      "name": "nested base path reload: app boots and ticks",
+      "status": "PASS",
+      "observed": "ticks 13\u219257; failed requests []"
+    },
+    {
+      "name": "no console errors after load/reload",
+      "status": "PASS",
+      "observed": []
+    },
+    {
+      "name": "m01_jog endpoint identical at 30/60/120 fps caps (fixed-step playback)",
+      "status": "PASS",
+      "observed": {
+        "30": [
+          10.2928,
+          0.0149,
+          0.0003
+        ],
+        "60": [
+          10.2928,
+          0.0149,
+          0.0003
+        ],
+        "120": [
+          10.2928,
+          0.0149,
+          0.0003
+        ]
+      }
+    },
+    {
+      "name": "blur: sim pauses, held W cleared, capsule stops on course",
+      "status": "PASS",
+      "observed": {
+        "speed_before": 3.1,
+        "paused": true,
+        "moved_while_paused": 0.0,
+        "speed_after_resume": 0,
+        "sole_y": 0.0148
+      }
+    },
+    {
+      "name": "suspended tab: 30 s frame causes no catch-up jump",
+      "status": "PASS",
+      "observed": {
+        "travel": 0.0,
+        "state": "ground"
+      }
+    },
+    {
+      "name": "150% scale page renders (screenshot saved for human review)",
+      "status": "PASS",
+      "observed": "evidence/hud-150pct.png"
+    }
+  ],
+  "webgl": {
+    "frame": 17,
+    "calls": 89,
+    "triangles": 7552,
+    "points": 0,
+    "lines": 554,
+    "gl": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+  }
+}

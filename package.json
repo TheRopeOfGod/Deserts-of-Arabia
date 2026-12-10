@@ -3,7 +3,14 @@
   "version": "0.0.1",
   "description": "DESERTS OF ARABIA \u2014 desktop browser build (fictional historical survival adventure)",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "vite",
+    "build": "tsc --noEmit -p . && vite build",
+    "preview": "vite preview --port 4173",
+    "test": "tsx tests/run.ts",
+    "test:browser": "python3 -I tests/browser_check.py",
+    "capture": "python3 -I tests/capture.py",
+    "licenses": "node tests/licenses.mjs",
+    "check:rig": "tsx tests/check_rig.ts"
   },
   "author": "",
   "license": "UNLICENSED",
@@ -12,6 +19,7 @@
     "three": "0.187.0"
   },
   "devDependencies": {
+    "@gltf-transform/core": "4.5.1",
     "@types/node": "26.6.11",
     "@types/three": "0.187.0",
     "tsx": "4.23.15",

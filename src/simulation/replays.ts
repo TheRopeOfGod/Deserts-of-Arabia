@@ -11,6 +11,9 @@ const idle = (dur: number, extra: Partial<Replay['segs'][0]> = {}) => ({ dur, ..
 
 export const REPLAYS: Replay[] = [];
 
+/** Stick input that travels along world heading h while the camera looks along camYaw c. */
+const toward = (h: number, c: number): [number, number] => [Math.sin(c - h), Math.cos(c - h)];
+
 // M01: fixed-input 10 m runs on the level strip. Hold durations reach ~10 m before release.
 REPLAYS.push(
   { id: 'm01_walk', title: 'M01 walk 10 m', start: { pos: [0, 0, 0], yaw: E }, camYaw: E, segs: [fwd(6.98, 'walk'), idle(1.0)] },
@@ -125,39 +128,39 @@ REPLAYS.push({
   camYaw: E + deg(25),
   camPitch: 0.3,
   segs: [
-    { dur: 3.6, move: [0, 1], gait: 'jog', note: 'strip' },
+    { dur: 3.6, move: toward(E, E + deg(25)), gait: 'jog', note: 'strip' },
     idle(0.4),
     { dur: 0.1, teleport: { pos: [1.4, 0, 8], yaw: E }, camYaw: E + deg(30) },
-    { dur: 2.2, move: [0, 1], gait: 'walk', note: 'step 0.28 passes' },
+    { dur: 2.2, move: toward(E, E + deg(30)), gait: 'walk', note: 'step 0.28 passes' },
     { dur: 0.1, teleport: { pos: [1.4, 0, 11], yaw: E }, camYaw: E + deg(30) },
-    { dur: 2.0, move: [0, 1], gait: 'walk', note: 'step 0.36 rejected' },
+    { dur: 2.0, move: toward(E, E + deg(30)), gait: 'walk', note: 'step 0.36 rejected' },
     { dur: 0.1, teleport: { pos: [1.0, 0, -5], yaw: E }, camYaw: E - deg(35) },
-    { dur: 2.6, move: [0, 1], gait: 'jog', note: 'ramp 30 climbs' },
+    { dur: 2.6, move: toward(E, E - deg(35)), gait: 'jog', note: 'ramp 30 climbs' },
     { dur: 0.1, teleport: { pos: [RAMP_X0 + rampRun(52) * 0.75, RAMP_RISE * 0.75 + 0.03, -11], yaw: W }, camYaw: E - deg(40) },
     idle(1.6, { note: 'ramp 52 slides' }),
     { dur: 0.1, teleport: { pos: [1.2, 0, TUNNEL.z], yaw: E }, camYaw: E + deg(30) },
     { dur: 0.3, crouch: true },
-    { dur: 2.6, move: [0, 1], gait: 'walk', crouch: true, note: 'crouch tunnel' },
+    { dur: 2.6, move: toward(E, E + deg(30)), gait: 'walk', crouch: true, note: 'crouch tunnel' },
     { dur: 0.6, note: 'stand refused' },
-    { dur: 2.8, move: [0, 1], gait: 'walk' },
+    { dur: 2.8, move: toward(E, E + deg(30)), gait: 'walk' },
     { dur: 0.1, teleport: { pos: [3.6, 0, -19], yaw: E }, camYaw: E + deg(30) },
     { dur: 0.1, interact: true },
     idle(0.9),
-    { dur: 1.0, move: [0, 1], gait: 'walk' },
+    { dur: 1.0, move: toward(E, E + deg(30)), gait: 'walk' },
     idle(0.3),
     { dur: 0.05, jump: true, note: 'head meets lintel' },
     idle(0.9),
-    { dur: 1.3, move: [0, 1], gait: 'walk' },
+    { dur: 1.3, move: toward(E, E + deg(30)), gait: 'walk' },
     { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.roof.z], yaw: E }, camYaw: E + deg(40) },
-    { dur: 0.9, move: [0, 1], gait: 'walk' },
+    { dur: 0.9, move: toward(E, E + deg(40)), gait: 'walk' },
     { dur: 0.05, jump: true, note: 'ledge query on jump' },
     idle(1.2),
     { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, LIPS.over.z], yaw: E }, camYaw: E + deg(40) },
-    { dur: 0.9, move: [0, 1], gait: 'walk' },
+    { dur: 0.9, move: toward(E, E + deg(40)), gait: 'walk' },
     { dur: 0.05, jump: true, note: 'overreach refused' },
     idle(1.2),
     { dur: 0.1, teleport: { pos: [15.6, 0, -0.6], yaw: E }, camYaw: E + deg(20) },
-    { dur: 2.0, move: [0, 1], gait: 'jog', note: 'wall press' },
+    { dur: 2.0, move: toward(E, E + deg(20)), gait: 'jog', note: 'wall press' },
     idle(0.4),
   ],
 });

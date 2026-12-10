@@ -1,0 +1,281 @@
+import * as THREE from 'three';
+import titleUrl from '../production/07_Inventory_UI/Title_Lockup.svg?url';
+import turnaroundUrl from '../production/02_Characters/Messenger_Turnaround.png?url';
+import { CameraRig } from './camera/cameraRig';
+import { CAMERA, DT } from './config/movement';
+import { LiveInput, loadSettings, saveSettings, DEFAULT_KEYS, type Action } from './input/liveInput';
+import { neutralIntent, type Intent } from './input/intent';
+import { queryLedge, type LedgeResult } from './traversal/ledgeQuery';
+import { SPAWN } from './simulation/course';
+import { initPhysics } from './simulation/world';
+import { YardSim } from './simulation/yardSim';
+import { ReplayDriver } from './simulation/replayDriver';
+import { REPLAYS, replayById } from './simulation/replays';
+import { YardScene } from './ui/scene';
+import './ui/style.css';
+
+const params = new URLSearchParams(location.search);
+const CAPTURE = params.get('capture') === '1';
+const FPS_CAP = Number(params.get('fps') ?? 0);
+let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
+let overlayOn = params.get('overlay') !== '0';
+let collisionOn = params.get('collision') !== '0';
+
+const $ = <T extends HTMLElement>(sel: string) => document.querySelector(sel) as T;
+
+async function boot() {
+  $('#title').setAttribute('src', titleUrl);
+  $('#turnaround').setAttribute('src', turnaroundUrl);
+  await initPhysics();
+
+  const sim = new YardSim(SPAWN.pos, SPAWN.yaw);
+  const ys = new YardScene(sim.yard);
+  const canvas = $('#view') as unknown as HTMLCanvasElement;
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: CAPTURE });
+  renderer.setPixelRatio(Math.min(2, window.devicePixelRatio));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const camera = new THREE.PerspectiveCamera(CAMERA.vfovDeg, 16 / 9, 0.05, 200);
+  const rig = new CameraRig(sim.yard, sim.motor.collider);
+  // Side view for review clips: same sphere-cast spring arm, 5 m, perpendicular to the body heading.
+  const sideRig = new CameraRig(sim.yard, sim.motor.collider, 5.0);
+
+  const resize = () => {
+    const w = canvas.clientWidth,
+      h = canvas.clientHeight;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  };
+  window.addEventListener('resize', resize);
+  resize();
+
+  const settings = loadSettings();
+  const input = new LiveInput(canvas, settings);
+  let driver: ReplayDriver | null = null;
+  let ledge: LedgeResult | null = null;
+  let replayLoop = params.get('loop') === '1';
+
+  input.onSuspend = (reason) => {
+    if (driver) return; // replays run without pointer lock
+    sim.suspend(reason);
+  };
+  input.onResume = () => sim.resume();
+  if (!CAPTURE) sim.suspend('waiting for pointer lock');
+
+  const startReplay = (id: string) => {
+    const r = replayById(id);
+    if (!r) return false;
+    driver = new ReplayDriver(sim, r);
+    sim.paused = false;
+    sim.stepper.acc = 0;
+    rig.yaw = r.camYaw;
+    rig.pitch = r.camPitch ?? 0.25;
+    rig.arm = CAMERA.armLength;
+    sel.value = id;
+    return true;
+  };
+  const stopReplay = () => {
+    driver = null;
+    if (!input.locked) sim.suspend('replay stopped');
+  };
+
+  // ── UI wiring ──
+  const sel = $('#replay') as unknown as HTMLSelectElement;
+  sel.innerHTML = `<option value="">— live input —</option>` + REPLAYS.map((r) => `<option value="${r.id}">${r.title}</option>`).join('');
+  sel.onchange = () => (sel.value ? startReplay(sel.value) : stopReplay());
+  $('#loop').onclick = () => {
+    replayLoop = !replayLoop;
+    $('#loop').textContent = `loop: ${replayLoop ? 'on' : 'off'}`;
+  };
+  const renderBinds = () => {
+    const box = $('#binds');
+    box.innerHTML = '';
+    (Object.keys(DEFAULT_KEYS) as Action[]).forEach((a) => {
+      const b = document.createElement('button');
+      b.textContent = `${a}: ${input.rebinding === a ? 'press a key…' : settings.keys[a]}`;
+      b.onclick = () => {
+        input.rebinding = a;
+        renderBinds();
+      };
+      box.appendChild(b);
+    });
+    const cm = document.createElement('button');
+    cm.textContent = `crouch mode: ${settings.crouchMode}`;
+    cm.onclick = () => {
+      settings.crouchMode = settings.crouchMode === 'toggle' ? 'hold' : 'toggle';
+      input.crouchOn = false;
+      saveSettings(settings);
+      renderBinds();
+    };
+    const rs = document.createElement('button');
+    rs.textContent = 'reset keys';
+    rs.onclick = () => {
+      settings.keys = { ...DEFAULT_KEYS };
+      saveSettings(settings);
+      renderBinds();
+    };
+    box.append(cm, rs);
+  };
+  input.onRebind = renderBinds;
+  renderBinds();
+  window.addEventListener('keydown', (e) => {
+    if (input.rebinding) return;
+    if (e.code === 'F1' || e.code === 'Backquote') {
+      e.preventDefault();
+      collisionOn = !collisionOn;
+    }
+    if (e.code === 'F2') {
+      e.preventDefault();
+      $('#settings').classList.toggle('open');
+    }
+    if (e.code === 'F3') {
+      e.preventDefault();
+      overlayOn = !overlayOn;
+    }
+    if (e.code === 'Digit1') view = 'follow';
+    if (e.code === 'Digit2') view = 'side';
+    if (e.code === 'KeyR' && !driver) sim.motor.teleport(SPAWN.pos, SPAWN.yaw);
+  });
+
+  // ── frame ──
+  const interp = new THREE.Vector3();
+  let fpsEMA = 60;
+  let lastIntent: Intent = neutralIntent();
+
+  function stepFrame(frameDt: number) {
+    if (driver) {
+      driver.frame(frameDt);
+      lastIntent = driver.intent;
+      rig.yaw = driver.intent.camYaw;
+      rig.pitch = driver.intent.camPitch;
+      if (driver.t >= driver.duration + 0.5) {
+        if (replayLoop) startReplay(driver.replay.id);
+      }
+    } else {
+      lastIntent = input.sample();
+      rig.yaw = input.camYaw;
+      rig.pitch = input.camPitch;
+      sim.frame(frameDt, lastIntent);
+    }
+    const m = sim.motor;
+    const a = sim.paused ? 1 : sim.stepper.alpha;
+    interp.set(m.prevSole.x + (m.sole.x - m.prevSole.x) * a, m.prevSole.y + (m.sole.y - m.prevSole.y) * a, m.prevSole.z + (m.sole.z - m.prevSole.z) * a);
+    const yaw = m.prevYaw + Math.atan2(Math.sin(m.yaw - m.prevYaw), Math.cos(m.yaw - m.prevYaw)) * a;
+
+    ys.player.position.copy(interp);
+    ys.player.rotation.y = yaw;
+    ys.capsuleStand.visible = !m.crouched;
+    ys.capsuleCrouch.visible = m.crouched;
+    ys.player.getObjectByName('tag')!.position.y = (m.crouched ? 1.16 : 1.72) + 0.28;
+    ys.player.getObjectByName('nose')!.position.y = m.crouched ? 0.85 : 1.25;
+    sim.yard.doors.forEach((d, i) => {
+      ys.doorMeshes[i].position.set(...d.def.hinge);
+      ys.doorMeshes[i].rotation.y = d.yaw;
+    });
+
+    const pose = rig.update(frameDt, interp, m.crouched);
+    if (view === 'follow') {
+      camera.position.set(...pose.eye);
+      camera.lookAt(pose.pivot[0], pose.pivot[1], pose.pivot[2]);
+    } else {
+      sideRig.yaw = yaw + Math.PI / 2;
+      sideRig.pitch = 0.12;
+      const sp = sideRig.update(frameDt, interp, m.crouched);
+      camera.position.set(...sp.eye);
+      camera.lookAt(sp.pivot[0], sp.pivot[1] - 0.45, sp.pivot[2]);
+    }
+    // Labels never block the view: hide any within 2.5 m of the camera.
+    for (const l of ys.labelSprites) l.visible = l.position.distanceTo(camera.position) > 2.5;
+    ys.sun.position.set(interp.x - 12, 22, interp.z + 9);
+    ys.sun.target.position.copy(interp);
+
+    // Debug overlay
+    ys.debug.visible = collisionOn;
+    if (collisionOn) {
+      ys.updateDebugLines();
+      const cl = ys.camCastLine.geometry.attributes.position as THREE.BufferAttribute;
+      cl.setXYZ(0, ...pose.pivot);
+      cl.setXYZ(1, ...pose.eye);
+      cl.needsUpdate = true;
+      const pl = ys.probeLine.geometry.attributes.position as THREE.BufferAttribute;
+      const t = m.t;
+      pl.setXYZ(0, interp.x, interp.y + 0.3, interp.z);
+      if (t?.groundNormal) pl.setXYZ(1, interp.x + t.groundNormal[0] * 0.8, interp.y + t.groundNormal[1] * 0.8, interp.z + t.groundNormal[2] * 0.8);
+      else pl.setXYZ(1, interp.x, interp.y - 0.3, interp.z);
+      pl.needsUpdate = true;
+    }
+    ledge = m.t ? queryLedge(sim.yard, m.t.sole, m.yaw, m.collider) : null;
+    ys.ledgeMarkers.forEach((mk, i) => {
+      const p = i < 2 ? ledge?.hands?.[i] : ledge?.lip;
+      mk.visible = !!(ledge?.ok && p);
+      if (p) mk.position.set(...p);
+    });
+
+    renderer.render(ys.scene, camera);
+    if (overlayOn) drawOverlay(pose);
+    $('#hud').style.display = overlayOn ? '' : 'none';
+    $('#paused').style.display = sim.paused && !driver && !CAPTURE ? '' : 'none';
+  }
+
+  const fmt = (n: number | null | undefined, d = 2) => (n === null || n === undefined ? '—' : n.toFixed(d));
+  function drawOverlay(pose: ReturnType<CameraRig['update']>) {
+    const t = sim.motor.t;
+    if (!t) return;
+    const lines = [
+      `<b>${driver ? `REPLAY ${driver.replay.id}` : 'LIVE INPUT'}</b> ${driver ? `t=${fmt(driver.t)}/${fmt(driver.duration)} s ${driver.note ? '· ' + driver.note : ''}` : ''}`,
+      `tick ${t.tick} · physics 60 Hz fixed · display ${fmt(fpsEMA, 0)} fps${FPS_CAP ? ` (cap ${FPS_CAP})` : ''} · catch-up ${sim.stepper.lastTicks}`,
+      `state <b>${t.state}</b>${t.crouched ? ' · CROUCH 1.16 m' : ' · stand 1.72 m'}${t.standBlocked ? ' · <span class="warn">stand blocked by ceiling</span>' : ''}${t.wading ? ` · wading ${fmt(t.wadeDepth)} m` : ''}`,
+      `speed actual <b>${fmt(t.actualSpeed)}</b> m/s · commanded ${fmt(t.commandedSpeed)} · gait ${lastIntent.gait}${lastIntent.precision ? ' · precision' : ''}`,
+      `sole (${t.sole.map((v) => fmt(v, 3)).join(', ')}) · vy ${fmt(t.vel[1])}`,
+      `ground ${t.grounded ? 'yes' : 'no'} · normal ${t.groundNormal ? t.groundNormal.map((v) => fmt(v)).join(',') : '—'} · ${fmt(t.groundAngleDeg, 1)}° · owner ${t.groundOwner ?? '—'}`,
+      `contacts ${t.collisions.join(', ') || '—'}`,
+      `camera arm ${fmt(pose.arm)} / ${CAMERA.armLength} m${pose.hit ? ` · cast hit ${pose.hit}` : ''}${pose.pivotClamped ? ' · pivot clamped' : ''}`,
+      `ledge query: ${ledge ? (ledge.ok ? `<span class="ok">eligible ${ledge.anchorId} @ ${fmt(ledge.heightAboveSole)} m</span>` : ledge.reason) : '—'}`,
+      `clip / phase: <span class="warn">none — no authorised rig or clips (A1 gate open)</span>`,
+      `planted-foot drift: n/a (needs contact-tagged clips)`,
+      `jumps ${t.jumps} · view ${view} · collision overlay ${collisionOn ? 'on' : 'off'}`,
+    ];
+    $('#stats').innerHTML = lines.join('<br>');
+  }
+
+  // ── loops ──
+  let last = performance.now();
+  let lastRender = 0;
+  const loop = (now: number) => {
+    requestAnimationFrame(loop);
+    if (FPS_CAP && now - lastRender < 1000 / FPS_CAP - 0.5) return;
+    const dt = Math.min(1, (now - last) / 1000);
+    last = now;
+    lastRender = now;
+    if (dt > 0) fpsEMA += (1 / dt - fpsEMA) * 0.05;
+    stepFrame(dt);
+  };
+
+  const autostart = params.get('replay');
+  if (autostart) startReplay(autostart);
+
+  // Capture/test API (read-only telemetry + deterministic stepping).
+  (window as any).__doa = {
+    ready: true,
+    replays: REPLAYS.map((r) => ({ id: r.id, title: r.title, duration: r.segs.reduce((a, s) => a + s.dur, 0) })),
+    startReplay,
+    stepFrame: (dt: number) => stepFrame(dt),
+    setView: (v: 'follow' | 'side') => (view = v),
+    setCollision: (on: boolean) => (collisionOn = on),
+    setOverlay: (on: boolean) => (overlayOn = on),
+    telemetry: () => ({ ...sim.motor.t, paused: sim.paused, replay: driver ? { id: driver.replay.id, t: driver.t, duration: driver.duration } : null }),
+    suspend: (r: string) => sim.suspend(r),
+    resume: () => sim.resume(),
+    simulateLongFrame: (s: number) => stepFrame(s),
+    renderInfo: () => ({ ...renderer.info.render, gl: (renderer.getContext().getParameter(renderer.getContext().VERSION) as string) }),
+  };
+  if (!CAPTURE) requestAnimationFrame(loop);
+  else stepFrame(DT);
+}
+
+boot().catch((e) => {
+  console.error(e);
+  document.body.insertAdjacentHTML('beforeend', `<pre class="fatal">${String(e)}</pre>`);
+});

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="DESERTS OF ARABIA — movement test yard (ticket A0, test-only scene)" />
+    <link rel="icon" href="data:," />
+    <title>DESERTS OF ARABIA · Movement Test Yard (A0)</title>
+  </head>
+  <body>
+    <canvas id="view"></canvas>
+    <div id="hud">
+      <div class="panel tl">
+        <img id="title" alt="DESERTS OF ARABIA" />
+        <div class="sub">Movement test yard · ticket A0 · <b>test-only scene</b></div>
+        <div id="stats"></div>
+      </div>
+      <div class="panel tr">
+        <div class="gate">VISIBLE-CHARACTER GATE (A1): <b>OPEN</b></div>
+        <div class="small">Awaiting Sami's approved skinned rig and named clips. The capsule below is a diagnostic stand-in only. Reference sheet (PNG, not a runtime asset):</div>
+        <img id="turnaround" alt="Sami turnaround reference sheet" />
+      </div>
+      <div class="panel bl small">
+        <b>WASD</b> move (camera-relative) · <b>mouse</b> orbit · <b>Shift</b> sprint · <b>Q</b> walk toggle · <b>Space</b> jump · <b>C</b> crouch · <b>E</b> door ·
+        <b>RMB / V</b> precision · <b>F1</b> collision overlay · <b>F2</b> settings/remap · <b>F3</b> HUD · <b>1/2</b> follow / side view · <b>R</b> respawn
+        <div class="row">
+          Replay <select id="replay"></select> <button id="loop">loop: off</button>
+        </div>
+      </div>
+      <div id="settings" class="panel br small">
+        <b>Key bindings</b> (click, then press a key; Esc cancels)
+        <div id="binds"></div>
+      </div>
+    </div>
+    <div id="paused">Paused — click the view to capture the mouse (input is cleared while unfocused)</div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
