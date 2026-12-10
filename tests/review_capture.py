@@ -12,7 +12,7 @@ with sync_playwright() as p:
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
     pg.on("console", lambda m: m.type == "error" and errs.append(m.text))
-    pg.goto(base + "review.html?capture=1", wait_until="load")
+    pg.goto(base + "review.html?capture=1&model=" + os.environ.get("DOA_MODEL", "game"), wait_until="load")
     pg.wait_for_function("window.__review && window.__review.ready", timeout=180000)
     if mode == "stills":
         out = sys.argv[2]; os.makedirs(out, exist_ok=True)

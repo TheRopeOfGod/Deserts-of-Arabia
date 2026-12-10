@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import samiUrl from '../../production/02_Characters/Sami_Traveller_Wrap/Sami.glb?url';
+import samiSrcUrl from '../../production/02_Characters/Sami_Traveller_Wrap/Sami.glb?url';
+import samiGameUrl from '../../production/02_Characters/Sami_Game/Sami_game.glb?url';
 import turnaroundUrl from '../../production/02_Characters/Messenger_Turnaround.png?url';
 import { CAPSULE } from '../config/movement';
 import { textSprite } from '../ui/scene';
@@ -12,6 +13,8 @@ import '../ui/style.css';
 const $ = <T extends HTMLElement>(s: string) => document.querySelector(s) as T;
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.get('capture') === '1';
+const MODEL = params.get('model') === 'source' ? 'source' : 'game';
+const samiUrl = MODEL === 'game' ? samiGameUrl : samiSrcUrl;
 
 const canvas = $('#view') as unknown as HTMLCanvasElement;
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, preserveDrawingBuffer: CAPTURE });
@@ -274,7 +277,7 @@ function statsText() {
   const travel = Math.hypot(p.x - state.rootStart.x, p.z - state.rootStart.z);
   const head = b.get('head')?.getWorldPosition(new THREE.Vector3());
   return [
-    `sha256 4292a5c5…683d9 · 163 joints · 63,057 tris · 19 materials (budget 15–24k, ≤3)`,
+    MODEL === 'game' ? `<b>game export</b> Sami_game.glb · 163 joints · 23,808 tris · 3 atlas materials · sockets hand_R hip_L flask_R saddle_seat · <a href="?model=source" style="color:#e5d8bd">view source delivery</a>` : `<b>source delivery</b> Sami.glb sha256 4292a5c5…683d9 · 63,057 tris · 19 materials · <a href="?model=game" style="color:#e5d8bd">view game export</a>`,
     `rest height ${state.heightRest.toFixed(3)} m (target 1.72) · faces +Z · soles at y≈0.008`,
     `clip <b>${state.clip}</b> ${t.toFixed(2)} / ${dur.toFixed(2)} s · root travel ${state.rootTravel ? 'on' : 'stripped'}`,
     `root displacement ${travel.toFixed(3)} m · head y ${head?.y.toFixed(3) ?? '—'}`,

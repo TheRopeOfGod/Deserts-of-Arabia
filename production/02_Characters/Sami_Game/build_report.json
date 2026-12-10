@@ -1,0 +1,393 @@
+{
+ "source_tris": 63057,
+ "parts": {
+  "Bias wrap with woven selvedge": {
+   "group": "cloth",
+   "before": 6656,
+   "after": 1663,
+   "tile": [
+    0.25,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Continuous tunic and sleeves": {
+   "group": "cloth",
+   "before": 4552,
+   "after": 2957,
+   "tile": [
+    0.0,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Cord securing flap": {
+   "group": "gear",
+   "before": 76,
+   "after": 60,
+   "tile": [
+    0.5,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Eyeball L": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.75,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Eyeball R": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.75,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Fitted satchel strap": {
+   "group": "gear",
+   "before": 106,
+   "after": 84,
+   "tile": [
+    0.0,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Fitted satchel strap.001": {
+   "group": "gear",
+   "before": 106,
+   "after": 84,
+   "tile": [
+    0.25,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Gathered crown": {
+   "group": "cloth",
+   "before": 6238,
+   "after": 1559,
+   "tile": [
+    0.5,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Iris L": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.75,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Iris R": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.0,
+    0.75,
+    0.25,
+    0.25
+   ]
+  },
+  "Leather shoe L": {
+   "group": "gear",
+   "before": 396,
+   "after": 316,
+   "tile": [
+    0.75,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Leather shoe R": {
+   "group": "gear",
+   "before": 396,
+   "after": 316,
+   "tile": [
+    0.0,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Loose trousers L": {
+   "group": "cloth",
+   "before": 700,
+   "after": 560,
+   "tile": [
+    0.5,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Loose trousers R": {
+   "group": "cloth",
+   "before": 700,
+   "after": 560,
+   "tile": [
+    0.75,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Messenger satchel": {
+   "group": "gear",
+   "before": 428,
+   "after": 342,
+   "tile": [
+    0.25,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Nape and shoulder drape": {
+   "group": "cloth",
+   "before": 5904,
+   "after": 1476,
+   "tile": [
+    0.0,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Pupil L": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.25,
+    0.75,
+    0.25,
+    0.25
+   ]
+  },
+  "Pupil R": {
+   "group": "body",
+   "before": 668,
+   "after": 132,
+   "tile": [
+    0.5,
+    0.75,
+    0.25,
+    0.25
+   ]
+  },
+  "Sami human skin": {
+   "group": "body",
+   "before": 15556,
+   "after": 6532,
+   "tile": [
+    0.0,
+    0.0,
+    0.75,
+    0.75
+   ]
+  },
+  "Sami | full cropped beard": {
+   "group": "body",
+   "before": 10299,
+   "after": 1853,
+   "tile": [
+    0.75,
+    0.75,
+    0.25,
+    0.25
+   ]
+  },
+  "Satchel flap": {
+   "group": "gear",
+   "before": 216,
+   "after": 172,
+   "tile": [
+    0.75,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Satchel shoulder turn": {
+   "group": "gear",
+   "before": 32,
+   "after": 25,
+   "tile": [
+    0.0,
+    0.75,
+    0.25,
+    0.25
+   ]
+  },
+  "Split tunic back": {
+   "group": "cloth",
+   "before": 560,
+   "after": 448,
+   "tile": [
+    0.0,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Split tunic front": {
+   "group": "cloth",
+   "before": 560,
+   "after": 448,
+   "tile": [
+    0.25,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Temple tuck": {
+   "group": "cloth",
+   "before": 1968,
+   "after": 688,
+   "tile": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Tunic neckline facing": {
+   "group": "cloth",
+   "before": 312,
+   "after": 248,
+   "tile": [
+    0.5,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Waist belt fitted to tunic": {
+   "group": "gear",
+   "before": 432,
+   "after": 344,
+   "tile": [
+    0.0,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Water flask sling": {
+   "group": "gear",
+   "before": 56,
+   "after": 44,
+   "tile": [
+    0.75,
+    0.5,
+    0.25,
+    0.25
+   ]
+  },
+  "Waterskin": {
+   "group": "gear",
+   "before": 416,
+   "after": 332,
+   "tile": [
+    0.5,
+    0.0,
+    0.25,
+    0.25
+   ]
+  },
+  "Welt and sole L": {
+   "group": "gear",
+   "before": 236,
+   "after": 188,
+   "tile": [
+    0.25,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Welt and sole R": {
+   "group": "gear",
+   "before": 236,
+   "after": 188,
+   "tile": [
+    0.5,
+    0.25,
+    0.25,
+    0.25
+   ]
+  },
+  "Woven shoulder mantle": {
+   "group": "cloth",
+   "before": 1912,
+   "after": 1529,
+   "tile": [
+    0.75,
+    0.0,
+    0.25,
+    0.25
+   ]
+  }
+ },
+ "sockets": {
+  "hand_R": {
+   "bone": "wrist.R",
+   "world_blender_zup": [
+    -0.5017,
+    -0.245,
+    1.032
+   ]
+  },
+  "hip_L": {
+   "bone": "root",
+   "world_blender_zup": [
+    0.174,
+    -0.082,
+    0.891
+   ]
+  },
+  "flask_R": {
+   "bone": "root",
+   "world_blender_zup": [
+    -0.167,
+    -0.057,
+    0.886
+   ]
+  },
+  "saddle_seat": {
+   "bone": "root",
+   "world_blender_zup": [
+    0.0,
+    0.0037,
+    0.853
+   ]
+  }
+ },
+ "game_tris": 23808,
+ "materials": 3
+}
