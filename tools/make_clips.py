@@ -88,6 +88,17 @@ clip('mantle_high', src='40_06', t0=2.5, t1=3.6, heading='travel', ground='start
 clip('vault', src='40_07', t0=17.6, t1=18.8, heading='travel', ground='start', root_curve=True)
 clip('drop', src='81_12', t0=1.2, t1=2.4, heading='facing', ground='end', root_curve=True, note='CMU "jump backwards off ledge"')
 
+BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natural stance ≈ 0–3°
+    'idle': 1, 'walk_f': 2, 'walk_b': 1, 'walk_side_src': 1, 'walk_side_mirror': 1, 'pivot_l': 1, 'pivot_r': 1,
+    'jog_f': 5, 'sprint_f': 8, 'ledge_reach': 1, 'hang': 0, 'rise': 3, 'fall': 3, 'land_soft': 3,
+}
+POSTURE = {  # target mean forward lean of head over hips (deg). Sami's upright rest pose = 9.4°.
+    'idle': 8, 'walk_f': 10, 'walk_b': 8, 'walk_side_src': 9, 'walk_side_mirror': 9, 'pivot_l': 9, 'pivot_r': 9,
+    'jog_f': 13, 'sprint_f': 16, 'crouch_idle': 28, 'crouch_walk': 28, 'hang': 6, 'ledge_reach': 8,
+    'rise': 12, 'fall': 12, 'land_soft': 14,
+}
+SPINE_PREL = (arm.data.bones['root'].matrix_local.inverted() @ arm.data.bones['spine05'].matrix_local).to_quaternion()
+
 def facing_yaw(q):
     """yaw (about +Z) of the hips' facing, measured from the target rest facing"""
     x = Quaternion(q) @ Vector((1, 0, 0))
@@ -149,6 +160,21 @@ def build(name, spec):
             pivot = Vector((P[i].x, P[i].y, 0))
             R[i] = Hi @ R[i]
             tr[i] = {k: pivot + Hi @ (v - pivot) for k, v in tr[i].items()}
+    body = []
+    for i in range(len(P)):
+        mid = (tr[i]['foot.L'] + tr[i]['foot.R']) * 0.5
+        v = P[i] - mid
+        body.append(math.degrees(math.atan2(-v.y, v.z)))
+    body_lean = sum(body) / len(body)
+    # Whole-body pitch: put the hips back over the feet (CMU reference poses carry a forward pitch
+    # that tips the entire figure like a plank). Rotate about the hips so the legs swing under him.
+    if name in BODY_LEAN:
+        th = -math.radians(body_lean - BODY_LEAN[name])
+        Rx = Quaternion((1, 0, 0), th)
+        for i in range(len(P)):
+            R[i] = Rx @ R[i]
+            tr[i] = {k: P[i] + Rx @ (v - P[i]) for k, v in tr[i].items()}
+    meta_body = (round(body_lean, 1), BODY_LEAN.get(name))
     duration = (len(idx) - 1) / FPS
     srcname = spec['src'].replace('_mirror', '')
     meta = {'source': f"CMU {srcname} (cgspeed BVH), {idx[0] / FPS:.2f}–{idx[-1] / FPS:.2f} s" + (', mirrored' if 'mirror' in spec['src'] else ''),
@@ -188,6 +214,24 @@ def build(name, spec):
             P[i].z = z
             tr[i] = {k: Vector((v.x, v.y, v.z - dz)) for k, v in tr[i].items()}
     locs = [dict(d['local'][i]) for i in idx]
+    # posture: CMU performers hunch; tilt the upper body back at the base of the spine (legs untouched)
+    leans = []
+    for i in range(len(P)):
+        v = tr[i]['head'] - P[i]
+        leans.append(math.degrees(math.atan2(-v.y, v.z)))  # forward = −Y after heading
+    mean_lean = sum(leans) / len(leans)
+    meta['lean_source_deg'] = round(mean_lean, 1)
+    meta['body_lean_source_deg'], meta['body_lean_deg'] = meta_body
+    if spec.get('posture_key', name) in POSTURE:
+        corr = POSTURE[spec.get('posture_key', name)] - mean_lean  # + = lean further forward
+        ax = Quaternion((1, 0, 0), math.radians(corr))  # +θ about +X tilts the head toward −Y (forward)
+        for i in range(len(P)):
+            base = (Winv.to_quaternion() @ R[i]) @ SPINE_PREL  # spine05 parent frame (armature space)
+            q = Quaternion(locs[i]['spine05'])
+            locs[i]['spine05'] = tuple(base.inverted() @ ax @ base @ q)
+        meta['lean_deg'] = POSTURE[spec.get('posture_key', name)]
+    else:
+        meta['lean_deg'] = round(mean_lean, 1)
     if meta['loop']:
         def fix(seq_q):
             q0, q1 = seq_q[0], seq_q[-1]

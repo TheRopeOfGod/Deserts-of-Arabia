@@ -76,3 +76,10 @@ Review scene: `npm run dev` → `http://localhost:5173/review.html`. It is a sep
   - Run speed in the capture is 3.3 m/s, so sprinting at 5.2 m/s plays it 1.6× fast.
   - Foot-plant drift inside the game (M01 with IK) is not measured yet.
   - Real-time frame rate on a target laptop is unverified.
+
+### Posture fix (2026-12-10, owner feedback: "leaning forward")
+The CMU performers' reference poses carried a forward pitch: standing idle had the hips 10° ahead of the feet, the sprint 19°. Every clip now gets:
+1. A whole-body pitch correction about the hips, putting the feet back under him. Targets: standing and walking 0–2°, jog 5°, sprint 8°.
+2. A spine-base correction for the upper-body hunch. Targets: about his rest posture when standing and walking, 13–16° when running, 28° when crouching (it was 52–57°).
+
+Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lean. The source and target values per clip are in `clips.json` (`body_lean_*`, `lean_*`).

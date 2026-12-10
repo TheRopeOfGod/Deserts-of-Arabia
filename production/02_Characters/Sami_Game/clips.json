@@ -15,6 +15,10 @@
    "forward_m": 0.004,
    "right_m": 0.0311
   },
+  "lean_source_deg": 1.9,
+  "body_lean_source_deg": 10.1,
+  "body_lean_deg": 1,
+  "lean_deg": 8,
   "contacts": {
    "plant_L": [
     [
@@ -50,14 +54,13 @@
    "forward_m": 1.2528,
    "right_m": -0.0
   },
+  "lean_source_deg": 9.6,
+  "body_lean_source_deg": 5.8,
+  "body_lean_deg": 2,
+  "lean_deg": 10,
   "contacts": {
    "plant_L": [],
-   "plant_R": [
-    [
-     0.394,
-     0.394
-    ]
-   ]
+   "plant_R": []
   },
   "root_height_range": [
    0.898,
@@ -80,19 +83,13 @@
    "forward_m": -0.8061,
    "right_m": 0.0373
   },
+  "lean_source_deg": 2.8,
+  "body_lean_source_deg": 10.2,
+  "body_lean_deg": 1,
+  "lean_deg": 8,
   "contacts": {
-   "plant_L": [
-    [
-     0.458,
-     0.458
-    ]
-   ],
-   "plant_R": [
-    [
-     0.938,
-     0.958
-    ]
-   ]
+   "plant_L": [],
+   "plant_R": []
   },
   "root_height_range": [
    0.903,
@@ -115,6 +112,10 @@
    "forward_m": -0.0846,
    "right_m": -0.3943
   },
+  "lean_source_deg": 8.5,
+  "body_lean_source_deg": 6.6,
+  "body_lean_deg": 1,
+  "lean_deg": 9,
   "contacts": {
    "plant_L": [
     [
@@ -166,6 +167,10 @@
    "forward_m": -0.0846,
    "right_m": 0.3943
   },
+  "lean_source_deg": 8.5,
+  "body_lean_source_deg": 6.6,
+  "body_lean_deg": 1,
+  "lean_deg": 9,
   "contacts": {
    "plant_L": [
     [
@@ -217,6 +222,10 @@
    "forward_m": 2.1354,
    "right_m": -0.0
   },
+  "lean_source_deg": 10.8,
+  "body_lean_source_deg": 14.6,
+  "body_lean_deg": 5,
+  "lean_deg": 13,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -242,6 +251,10 @@
    "forward_m": 2.3284,
    "right_m": 0.0
   },
+  "lean_source_deg": 14.1,
+  "body_lean_source_deg": 18.8,
+  "body_lean_deg": 8,
+  "lean_deg": 16,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -261,6 +274,10 @@
    0.1293,
    0.0
   ],
+  "lean_source_deg": 9.9,
+  "body_lean_source_deg": 7.4,
+  "body_lean_deg": 1,
+  "lean_deg": 9,
   "contacts": {
    "plant_L": [
     [
@@ -310,6 +327,10 @@
    0.0236,
    0.0003
   ],
+  "lean_source_deg": 9.3,
+  "body_lean_source_deg": 8.2,
+  "body_lean_deg": 1,
+  "lean_deg": 9,
   "contacts": {
    "plant_L": [
     [
@@ -318,7 +339,7 @@
     ],
     [
      0.333,
-     0.59
+     0.615
     ],
     [
      0.718,
@@ -327,7 +348,7 @@
    ],
    "plant_R": [
     [
-     0.333,
+     0.256,
      1.0
     ]
    ]
@@ -347,6 +368,10 @@
    -0.0265,
    0.1139
   ],
+  "lean_source_deg": 32.3,
+  "body_lean_source_deg": 3.1,
+  "body_lean_deg": null,
+  "lean_deg": 32.3,
   "contacts": {
    "plant_L": [
     [
@@ -376,6 +401,10 @@
    0.0058,
    0.1612
   ],
+  "lean_source_deg": 20.7,
+  "body_lean_source_deg": 4.8,
+  "body_lean_deg": 3,
+  "lean_deg": 12,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -395,6 +424,10 @@
    0.0106,
    -0.2027
   ],
+  "lean_source_deg": 17.0,
+  "body_lean_source_deg": 6.0,
+  "body_lean_deg": 3,
+  "lean_deg": 12,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -414,6 +447,10 @@
    0.0316,
    -0.0473
   ],
+  "lean_source_deg": 16.8,
+  "body_lean_source_deg": 6.5,
+  "body_lean_deg": 3,
+  "lean_deg": 14,
   "contacts": {
    "plant_L": [
     [
@@ -443,6 +480,10 @@
    0.0838,
    -0.2681
   ],
+  "lean_source_deg": 24.6,
+  "body_lean_source_deg": 1.0,
+  "body_lean_deg": null,
+  "lean_deg": 24.6,
   "contacts": {
    "plant_L": [
     [
@@ -482,6 +523,10 @@
    "forward_m": 0.0305,
    "right_m": -0.0486
   },
+  "lean_source_deg": 52.2,
+  "body_lean_source_deg": -3.5,
+  "body_lean_deg": null,
+  "lean_deg": 28,
   "contacts": {
    "plant_L": [
     [
@@ -517,6 +562,10 @@
    "forward_m": 1.0708,
    "right_m": -0.0
   },
+  "lean_source_deg": 56.7,
+  "body_lean_source_deg": -8.3,
+  "body_lean_deg": null,
+  "lean_deg": 28,
   "contacts": {
    "plant_L": [
     [
@@ -549,6 +598,10 @@
   },
   "climb_m_per_cycle": 0.324,
   "climb_speed_mps": 0.18,
+  "lean_source_deg": 28.3,
+  "body_lean_source_deg": -0.2,
+  "body_lean_deg": null,
+  "lean_deg": 28.3,
   "contacts": {},
   "root_height_range": [
    1.022,
@@ -573,6 +626,10 @@
   },
   "climb_m_per_cycle": -0.3976,
   "climb_speed_mps": -0.2485,
+  "lean_source_deg": 36.2,
+  "body_lean_source_deg": -3.1,
+  "body_lean_deg": null,
+  "lean_deg": 36.2,
   "contacts": {},
   "root_height_range": [
    1.424,
@@ -589,11 +646,15 @@
    -0.1224,
    0.0426
   ],
+  "lean_source_deg": 3.6,
+  "body_lean_source_deg": 9.9,
+  "body_lean_deg": 1,
+  "lean_deg": 8,
   "contacts": {
    "plant_L": [
     [
      0.0,
-     0.667
+     0.833
     ]
    ],
    "plant_R": [
@@ -625,21 +686,25 @@
    "forward_m": 0.0078,
    "right_m": -0.2985
   },
+  "lean_source_deg": -3.4,
+  "body_lean_source_deg": 8.8,
+  "body_lean_deg": 0,
+  "lean_deg": 6,
   "contacts": {
    "plant_L": [
     [
-     0.044,
+     0.067,
      0.089
-    ],
-    [
-     0.778,
-     1.0
     ]
    ],
    "plant_R": [
     [
      0.0,
-     0.089
+     0.0
+    ],
+    [
+     0.067,
+     0.067
     ],
     [
      0.2,
@@ -651,7 +716,7 @@
     ],
     [
      0.556,
-     0.711
+     0.689
     ],
     [
      0.956,
@@ -861,6 +926,10 @@
     0.297
    ]
   ],
+  "lean_source_deg": 31.2,
+  "body_lean_source_deg": 1.4,
+  "body_lean_deg": null,
+  "lean_deg": 31.2,
   "contacts": {
    "plant_L": [
     [
@@ -1066,6 +1135,10 @@
     0.1443
    ]
   ],
+  "lean_source_deg": 30.0,
+  "body_lean_source_deg": 2.8,
+  "body_lean_deg": null,
+  "lean_deg": 30.0,
   "contacts": {
    "plant_L": [
     [
@@ -1286,6 +1359,10 @@
     0.7944
    ]
   ],
+  "lean_source_deg": 28.9,
+  "body_lean_source_deg": 2.2,
+  "body_lean_deg": null,
+  "lean_deg": 28.9,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -1493,6 +1570,10 @@
     -0.8607
    ]
   ],
+  "lean_source_deg": 42.2,
+  "body_lean_source_deg": -0.6,
+  "body_lean_deg": null,
+  "lean_deg": 42.2,
   "contacts": {
    "plant_L": [],
    "plant_R": []
