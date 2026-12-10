@@ -29,12 +29,26 @@ const skins = root.listSkins();
 rec('skinned mesh present', skins.length > 0, `${skins.length} skin(s)`);
 const joints = skins.flatMap((s) => s.listJoints().map((j) => j.getName()));
 const jn = new Set(joints.map(norm));
-const missingBones = REQUIRED_BONES.filter((b) => !jn.has(norm(b)) && !jn.has(norm(b.replace(/_([lr])$/, (_, s) => (s === 'l' ? 'left' : 'right')))));
-rec('rig hierarchy bones', missingBones.length === 0, missingBones.length ? `missing ${missingBones.join(', ')}` : `${joints.length} joints`);
+// Role → accepted names (project convention, left/right spelling, MakeHuman default skeleton).
+const MH: Record<string, string[]> = {
+  root: ['root'], pelvis: ['root', 'hips'], spine: ['spine05', 'spine04', 'spine03'], chest: ['spine02', 'spine01'], neck: ['neck01'], head: ['head'],
+  clavicle: ['clavicle'], upperarm: ['upperarm01'], lowerarm: ['lowerarm01'], hand: ['wrist'], thigh: ['upperleg01'], shin: ['lowerleg01'], foot: ['foot'], toe: ['toe1-1'],
+};
+const roleFound = (b: string) => {
+  const m = b.match(/^(.*?)(?:_([lr]))?$/)!;
+  const role = m[1], side = m[2];
+  const cands = [b, side ? `${role}_${side === 'l' ? 'left' : 'right'}` : b];
+  for (const mh of MH[role] ?? []) cands.push(side ? `${mh}.${side.toUpperCase()}` : mh);
+  const hit = cands.find((c) => jn.has(norm(c)));
+  return hit ?? null;
+};
+const roleMap = REQUIRED_BONES.map((b) => [b, roleFound(b)] as const);
+const missingBones = roleMap.filter(([, h]) => !h).map(([b]) => b);
+rec('rig hierarchy bones (by role)', missingBones.length === 0, missingBones.length ? `missing ${missingBones.join(', ')}` : `${joints.length} joints; ` + roleMap.map(([b, h]) => `${b}=${h}`).join(' '));
 
 const allNodes = root.listNodes();
 const nn = new Set(allNodes.map((n) => norm(n.getName())));
-const missingSockets = REQUIRED_SOCKETS.filter((s) => !nn.has(norm(s)));
+const missingSockets = REQUIRED_SOCKETS.filter((s) => !nn.has(norm(s)) && !nn.has(norm(s.replace(/_([LR])$/, '.$1'))));
 rec('socket markers hand_R, hip_L, flask_R, saddle-seat', missingSockets.length === 0, missingSockets.length ? `missing ${missingSockets.join(', ')}` : 'all present');
 
 const negScale = allNodes.filter((n) => n.getScale().some((v) => v < 0));

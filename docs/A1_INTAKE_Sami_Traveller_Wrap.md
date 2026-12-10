@@ -1,0 +1,60 @@
+# A1 intake review: `Sami_Traveller_Wrap` (delivered 2026-12-10)
+
+**Verdict: technically sound skinned courier, ready for in-game review. Not yet A1-accepted.** Outfit differences from the approved turnaround need **your design decision**, and the delivery has review clips only, not the 24 game clips.
+
+Files are archived unmodified in `production/02_Characters/Sami_Traveller_Wrap/`:
+
+| File | SHA-256 |
+|---|---|
+| Sami.glb | `4292a5c5c5795a43934b39d33728e01b72759efc84a136292abe8ebddef683d9` |
+| Sami.blend | `61222e7766d6bf0c05c2aca50bf2c3c4dc799b1cc22b536ddb81f91f2e547d14` |
+| Readme.md · Wrap_Review.mp4 · Wrap_Views.jpg | see `git log` |
+
+Review scene: `npm run dev` → `http://localhost:5173/review.html`. It is a separate page; the motor, capsule, camera and yard are unchanged, as the Readme asks.
+
+## Machine checks (`npm run check:rig`)
+
+| Check | Result |
+|---|---|
+| Skinned mesh, 163 joints (MakeHuman default skeleton) | PASS. Every role the brief lists is present (root, pelvis, spine, chest, neck, head, clavicles, arms, wrists, legs, feet, toes) |
+| Height | PASS: 1.718 m (target 1.72) |
+| Root at floor midpoint, sole plane, faces +Z | PASS: soles 0.008 m, eyes toward +Z, left side on +X |
+| Uniform positive scale, no mirroring | PASS |
+| ≤ 4 normalised weights | PASS |
+| Sidedness | PASS: strap over the right shoulder, satchel on the left hip (x +0.11…+0.24), waterskin on the right (x −0.21…−0.12) |
+| Sockets `hand_R`, `hip_L`, `flask_R`, saddle seat | **FAIL: absent.** These can be defined game-side as offsets from the `wrist.R`/hip bones if you prefer not to re-export. |
+| LOD0 budget 15–24k triangles | **FAIL: 63,057** (skin 15.6k, beard 10.3k, wrap layers 14.8k) |
+| ≤ 3 material draws | **FAIL: 19 materials, 31 mesh parts.** Needs an atlas/merge pass for the game. |
+| Phase-1 clips | **FAIL: 0/24.** Only `Relaxed_stand` (pose) and `Captured_walk_review` (one-shot, root travel) |
+
+## Captured walk, measured in the review scene (game light rig)
+
+- Travels 3.73 m along +Z in 2.63 s (≈ 1.42 m/s; spec walk speed 1.45).
+- Planted-toe drift: L 0.011 m, R 0.030 m (M01 limit 0.04). Knee-pole violations: 0 of 162 samples.
+- One-shot with root travel, not loopable, so it can't drive the motor or a 10 m walk. As the Readme says, it is a review clip.
+
+## Visual comparison with the approved turnaround (`evidence/a1/compare_turnaround.png`)
+
+| Feature | Turnaround (approved) | Delivered | Status |
+|---|---|---|---|
+| Face, short beard | ✓ | ✓ close match | OK |
+| Head wrap | Cream/off-white wrap, two short tied ends at the back | Olive linen wrap with a full nape drape; no tied ends | **Changed. Your call.** |
+| Mantle | Muted green capelet; rear panels split with a dark triangle | Green capelet, darker; rear reads as one panel, no visible split | **Missing rear split** |
+| Tunic | Charcoal-brown, below the knee, front split, sleeves to mid-forearm | Near-black, hem ≈ 0.61 m (above the knee), long dark sleeves | **Shorter and darker** |
+| Trousers | Loose, gathered at the ankle | Slim, straight | **Changed** |
+| Satchel / strap | Large leather satchel, left hip; strap over the right shoulder | Same sides, much smaller satchel (≈ 0.13 × 0.19 m) | Sides OK; size smaller |
+| Water container | Large round gourd, right hip | Small waterskin, right hip | Side OK; much smaller |
+| Shoes | Flat leather | Flat leather, stacked sole | OK |
+
+**Lighting:** textures load correctly in-browser (sRGB albedo, no alpha sorting problems in the beard). In the game's light rig the outfit reads darker than in the artist's Blender preview. There are no normal or ORM maps, so cloth looks flat at close range.
+
+## Licences and provenance
+
+- **Body:** MakeHuman community assets, marked CC0 in the Readme. Accepted, with the URLs recorded.
+- **Review walk:** CMU mocap subject 07 trial 01 via the cgspeed BVH conversion. CMU's stated terms allow the data inside commercially sold products but forbid reselling the data itself, even converted. That makes it usable for shipping, provided the credit is kept. Note that a separate FBX re-conversion of the same database is published under CC BY-NC; don't substitute that one.
+
+## What's needed to close A1
+
+1. **Your design decision** on the wrap, trousers, tunic length/colour, the mantle rear split, and satchel/gourd size. Either accept the changes as the new approved look, or ask for a revision toward the turnaround.
+2. **The 24 phase-1 clips:** in place, with contact metadata, per `docs/A1_ASSET_CONTRACT.md`.
+3. **A game-ready export:** ≤ 24k triangles and ≤ 3 materials (atlas), plus sockets. I can do the atlas/merge and sockets here in Blender if you want, without touching the design.

@@ -29,6 +29,7 @@ Click the view to capture the mouse. Input clears and the simulation pauses when
 | `?replay=m02_door_lintel` | Open the door with E, then jump under the 1.95 m lintel |
 | `?replay=m03_step_028_h30` | 0.28 m step at a 30° heading, then reverse |
 | `?replay=m03_ramp_52_stand` | 52° slope slide |
+| `/review.html` | A1 character review: delivered Sami.glb in the game lighting, front/side/rear/face views, review clips |
 | `view=side`, `collision=0`, `overlay=0` | Side camera, collision overlay off, HUD off |
 
 The full list is in the in-game Replay menu and in `src/simulation/replays.ts`. Replays use fixed-step input playback: the script is sampled once per 1/60 s tick, so the result is identical at any display rate.
