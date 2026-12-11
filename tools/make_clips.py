@@ -82,13 +82,14 @@ clip('crouch_walk', src='136_09', cycle=True, heading='travel', ground='min')
 clip('ladder_up', src='14_33', t0=2.9, t1=4.7, loop=True, heading='facing', vertical=True)
 clip('ladder_down', src='14_33', t0=7.7, t1=9.3, loop=True, heading='facing', vertical=True)
 clip('ledge_reach', src='13_10', t0=0.0, t1=0.6, heading='facing', ground='start')
-clip('hang', src='13_10', t0=2.0, t1=3.5, loop=True, heading='facing', ground='min', note='arms-overhead stand used as hang (no hang capture in CMU)')
-clip('mantle_low', src='40_07', t0=11.2, t1=12.4, heading='travel', ground='start', root_curve=True)
+clip('hang', src='01_04', t0=7.5, t1=9.5, loop=True, heading='facing', ground='wrist', note='CMU playground hang (bar grip, legs dangling)')
+clip('mantle_low', src='ual2_ClimbUp_1m', heading='travel', ground='start', root_curve=True, note='Quaternius UAL2 (CC0) ClimbUp_1m')
 clip('mantle_high', src='40_06', t0=2.5, t1=3.6, heading='travel', ground='start', root_curve=True, note='second step-up take; no high mantle capture in CMU')
 clip('vault', src='40_07', t0=17.6, t1=18.8, heading='travel', ground='start', root_curve=True)
 clip('drop', src='81_12', t0=1.2, t1=2.4, heading='facing', ground='end', root_curve=True, note='CMU "jump backwards off ledge"')
-clip('q_climb_up_1m', src='ual2_ClimbUp_1m', heading='travel', ground='start', root_curve=True, note='Quaternius UAL2 (CC0) ClimbUp_1m — preview, not wired to gameplay yet')
-clip('q_roll', src='ual1_Roll', heading='travel', ground='min', root_curve=True, note='Quaternius UAL1 (CC0) Roll — preview')
+clip('roll', src='ual1_Roll', heading='travel', ground='min', root_curve=True, note='Quaternius UAL1 (CC0) Roll — fast hard landings')
+clip('crawl_f', src='111_03', t0=7.933, t1=9.533, loop=True, heading='travel', ground='min', note='CMU hands-and-knees crawl')
+clip('crawl_idle', src='111_03', t0=7.933, t1=8.6, hold=7.933, loop=True, heading='facing', ground='min', note='CMU crawl, held frame + breathing')
 
 BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natural stance ≈ 0–3°
     'idle': 1, 'walk_f': 2, 'walk_b': 1, 'walk_side_src': 1, 'walk_side_mirror': 1, 'pivot_l': 1, 'pivot_r': 1,
@@ -136,6 +137,9 @@ def build(name, spec):
         g = min(ground_height(d, i) for i in idx)
     elif gmode == 'start':
         g = ground_height(d, a)
+    elif gmode == 'wrist':
+        # hanging: wrists sit just under the grip, which the game holds 1.95 m above the capsule soles
+        g = sum((d['track'][i]['wrist.L'][2] + d['track'][i]['wrist.R'][2]) / 2 for i in idx) / len(idx) - 1.87
     elif gmode == 'end':
         g = ground_height(d, b)
     elif gmode and gmode.startswith('start_of:'):

@@ -21,6 +21,7 @@ export interface MotorTelemetry {
   groundNormal: Vec3 | null;
   groundOwner: string | null;
   crouched: boolean;
+  crawling?: boolean;
   standBlocked: boolean;
   wadeDepth: number;
   wading: boolean;
@@ -56,6 +57,7 @@ export class Motor {
   vy = 0;
   vz = 0;
   crouched = false;
+  crawling = false;
   grounded = false;
   stable = false;
   coyote = 0;
@@ -138,6 +140,7 @@ export class Motor {
       groundNormal: null,
       groundOwner: null,
       crouched: this.crouched,
+      crawling: this.crawling,
       standBlocked: false,
       jumpedThisTick: false,
       landedThisTick: false,
@@ -168,8 +171,41 @@ export class Motor {
     this.jumpBuffer = 0;
   }
 
+  /** Crawl (hands and knees). Crawling implies crouched; leaving a crawl rises to a crouch. */
+  setCrawl(on: boolean) {
+    const R = this.y.R;
+    this.crawling = on;
+    if (on) {
+      this.crouched = true;
+      this.collider.setShape(new R.Capsule(CAPSULE.crawlHalfSegment, CAPSULE.radius));
+      this.collider.setTranslationWrtParent({ x: 0, y: CAPSULE.crawlCenterAboveSole, z: 0 });
+    } else {
+      this.setCrouch(true);
+    }
+  }
+
+  /** Would the crouch capsule fit at the current sole position? */
+  canCrouch(): boolean {
+    let blocked = false;
+    const R = this.y.R;
+    this.y.world.intersectionsWithShape(
+      { x: this.sole.x, y: this.sole.y + CAPSULE.crouchCenterAboveSole, z: this.sole.z },
+      { x: 0, y: 0, z: 0, w: 1 },
+      new R.Capsule(CAPSULE.crouchHalfSegment, CAPSULE.radius - 0.002),
+      () => {
+        blocked = true;
+        return false;
+      },
+      R.QueryFilterFlags.EXCLUDE_SENSORS,
+      QUERY_WORLD,
+      this.collider,
+    );
+    return !blocked;
+  }
+
   setCrouch(on: boolean) {
     const R = this.y.R;
+    if (!on) this.crawling = false;
     if (on) {
       this.collider.setShape(new R.Capsule(CAPSULE.crouchHalfSegment, CAPSULE.radius));
       this.collider.setTranslationWrtParent({ x: 0, y: CAPSULE.crouchCenterAboveSole, z: 0 });
@@ -224,7 +260,14 @@ export class Motor {
 
     // ── crouch resize (soles stay put; stand only if the target shape clears) ──
     let standBlocked = false;
-    if (it.crouch && !this.crouched) this.setCrouch(true);
+    if (it.crawl && !this.crawling) this.setCrawl(true);
+    else if (!it.crawl && this.crawling) {
+      if (this.canCrouch()) this.setCrawl(false);
+      else standBlocked = true;
+    }
+    if (this.crawling) {
+      // stays down until there is room to rise
+    } else if (it.crouch && !this.crouched) this.setCrouch(true);
     else if (!it.crouch && this.crouched) {
       if (this.canStand()) this.setCrouch(false);
       else standBlocked = true;
@@ -253,6 +296,7 @@ export class Motor {
     const inMag = Math.min(1, mag);
     let gaitSpeed = it.gait === 'sprint' ? SPEED.sprint : it.gait === 'walk' ? SPEED.walk : SPEED.jog;
     if (this.crouched) gaitSpeed = Math.min(gaitSpeed, ASSUMPTIONS.crouchMoveSpeed);
+    if (this.crawling) gaitSpeed = Math.min(gaitSpeed, ASSUMPTIONS.crawlMoveSpeed);
 
     let tvx = 0,
       tvz = 0,
@@ -304,7 +348,7 @@ export class Motor {
     let jumped = false;
     const canJump = (this.stable || this.coyote > 0) && !this.jumpConsumed;
     if (this.jumpBuffer > 0 && canJump) {
-      if (this.crouched && this.canStand()) this.setCrouch(false);
+      if (this.crouched && !this.crawling && this.canStand()) this.setCrouch(false);
       if (!this.crouched) {
         this.vy = MOTOR.jumpImpulse;
         this.jumpBuffer = 0;
@@ -435,6 +479,7 @@ export class Motor {
       groundNormal: probe?.normal ?? null,
       groundOwner: probe?.owner ?? null,
       crouched: this.crouched,
+      crawling: this.crawling,
       standBlocked,
       wadeDepth: wd,
       wading: this.wading,

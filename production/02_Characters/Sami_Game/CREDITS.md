@@ -39,3 +39,6 @@ Terms, from the conversion's READMEFIRST: CMU places no restrictions on use of t
 All clips are in place: horizontal root travel is removed and recorded as `travel_m`. For mantle/vault/drop, the full root path is kept in `root_curve`. Foot plant windows are in `contacts`.
 
 **Additional animation (preview clips q_*):** Quaternius — Universal Animation Library 1 & 2, Standard editions, CC0 1.0 (public domain); credit given voluntarily. https://quaternius.com
+- hang: CMU 01_04 (playground hang). crawl_f / crawl_idle: CMU 111_03 (crawling). Same CMU credit and licence as above.
+- mantle_low: Quaternius UAL2 ClimbUp_1m. roll: Quaternius UAL1 Roll. CC0.
+- Wall climbing: procedural hand and foot placement (src/ui/climbRig.ts) over the CMU hang pose. No wall-climb capture is used; none is available free.

@@ -361,6 +361,7 @@ export class Traversal {
     if (!this.action) {
       const t = this.m.t;
       if (!t) return null;
+      if (this.m.crawling) return null; // no climbing from a crawl
       // Climb assist: holding Shift+W (sprint forward) uses ladders, low edges and rails without Space,
       // and grabs any wall (free climb). Space keeps working as before.
       const assist = it.gait === 'sprint' && it.moveZ > 0.5 && !it.precision;
@@ -369,6 +370,50 @@ export class Traversal {
       return null;
     }
     return this.advance(it, jumpEdge, crouchChanged);
+  }
+
+  /**
+   * From a wall: find an authored lip above and out from the wall (e.g. an eave edge) that the hands can
+   * reach with one leap — lip 0.1 below to 1.3 m above the current hand height, at most 1.6 m out — with a
+   * clear swept path (out from under the overhang first, then up). Hangs on the open side of the lip.
+   */
+  private leapToLip(cur: Pt, wallN: { x: number; z: number }) {
+    const handY = cur.y + PATHS.hangDrop;
+    let best: { a: LedgeAnchor; d: number } | null = null;
+    for (const l of ledges) {
+      if ((this.lockout.get(l.id) ?? 0) > 0) continue;
+      const fr = this.anchorFrame(l, cur);
+      const dy = fr.lip.y - handY;
+      if (dy < -0.1 || dy > 1.3) continue;
+      const out = (fr.lip.x - cur.x) * wallN.x + (fr.lip.z - cur.z) * wallN.z; // how far the lip is out from the climber
+      const lat = Math.abs((fr.lip.x - cur.x) * -wallN.z + (fr.lip.z - cur.z) * wallN.x);
+      if (out < -0.2 || out > 1.6 || lat > 0.6) continue;
+      const d = Math.hypot(out, dy, lat);
+      if (!best || d < best.d) best = { a: l, d };
+    }
+    if (!best) return null;
+    const fr = this.anchorFrame(best.a, cur);
+    // hang on the open side: the side the wall faces (out from under the overhang)
+    const n = fr.n.x * wallN.x + fr.n.z * wallN.z >= 0 ? fr.n : { x: -fr.n.x, z: -fr.n.z };
+    const off = CAPSULE.radius + CAPSULE.skin + PATHS.hangGap;
+    const hangSole: Pt = { x: fr.lip.x + n.x * off, y: fr.lip.y - PATHS.hangDrop, z: fr.lip.z + n.z * off };
+    const outPt: Pt = { x: hangSole.x, y: Math.min(cur.y + 0.15, hangSole.y), z: hangSole.z };
+    if (this.overlaps(hangSole, false) || this.sweep(cur, outPt, false) || this.sweep(outPt, hangSole, false)) {
+      this.lastEvent = `leap to ${best.a.id} refused: path blocked`;
+      return null;
+    }
+    const tan = { x: -n.z, z: n.x };
+    const hs = best.a.handSeparation / 2;
+    const hands: [Vec3, Vec3] = [
+      [fr.lip.x - tan.x * hs, fr.lip.y, fr.lip.z - tan.z * hs],
+      [fr.lip.x + tan.x * hs, fr.lip.y, fr.lip.z + tan.z * hs],
+    ];
+    // facing the lip from the open side = facing back toward the wall (same as now)
+    const nn = { x: -n.x, z: -n.z };
+    return (it: Intent) => {
+      this.start({ kind: 'reach', dur: 0.5, path: [cur, outPt, hangSole], weights: [0.45, 0.55], anchorId: best!.a.id, lipY: fr.lip.y, n: { x: -nn.x, z: -nn.z }, hands, hangSole, label: 'leap to lip' });
+      return this.advance(it, false, false);
+    };
   }
 
   /** Called after a locomotion tick: airborne catch. */
@@ -465,6 +510,11 @@ export class Traversal {
       // Space on the wall: pull up if at the top, otherwise leap up the wall.
       const headNow = this.wallProbe(cur, { x: -a.n.x, z: -a.n.z }, 1.95, CAPSULE.radius + 0.45);
       const atTop = !headNow || !this.climbableWall(headNow);
+      // Space under an overhang (eave, roof edge): leap up and out to catch a lip behind/above, then hang.
+      if (jumpEdge) {
+        const leap = this.leapToLip(cur, a.n);
+        if (leap) return leap(it);
+      }
       if (jumpEdge && !atTop) {
         let up = PATHS.wallLeap;
         // never leap past the top: hands (sole + 1.95) stop at the wall's top edge, then the pull-up takes over
@@ -596,6 +646,15 @@ export class Traversal {
 
   /** Debug/test: total penetration check of the live capsule. */
   penetrating(): string | null {
+    if (this.m.crawling) {
+      let hit: string | null = null;
+      const p = this.m.sole;
+      this.y.world.intersectionsWithShape({ x: p.x, y: p.y + CAPSULE.crawlCenterAboveSole, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, new this.y.R.Capsule(CAPSULE.crawlHalfSegment, CAPSULE.radius - 0.004), (c) => {
+        hit = this.y.owners.get(c.handle) ?? 'unknown';
+        return false;
+      }, this.y.R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.m.collider);
+      return hit;
+    }
     return this.overlaps(v(this.m.sole), this.m.crouched);
   }
 }

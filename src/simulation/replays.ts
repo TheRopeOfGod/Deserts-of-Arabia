@@ -1,4 +1,4 @@
-import { CLIMB_X, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
+import { CLIMB_X, CRAWL_GAP, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
 import type { Replay } from './replay';
 
 const E = Math.PI / 2; // facing / camera yaw toward +X
@@ -275,6 +275,44 @@ REPLAYS.push({
       { dur: 0.1, teleport: { pos: [CLIMB_X - 4.6, 0, -8], yaw: E }, camYaw: E + deg(60) },
       { dur: 1.7, move: toward(E, E + deg(60)), gait: 'sprint', note: 'Shift+W: vault' },
       idle(1.0),
+    ],
+  });
+}
+
+// Climbing & crawling tour (procedural hand/foot grips, eave leap, crawl gap).
+{
+  const side = E + deg(70);
+  const W = (dur: number, note?: string) => ({ dur, move: [0, 1] as [number, number], gait: 'walk' as const, note });
+  REPLAYS.push({
+    id: 'grip_climb_showcase',
+    title: 'Sami: free climb (hands & feet on the surface), sideways, rock, eave leap-to-lip, crawl',
+    start: { pos: [CLIMB_X - 1.6, 0, LIPS.over.z], yaw: E },
+    camYaw: E,
+    camPitch: 0.18,
+    segs: [
+      { dur: 0.7, move: [0, 1], gait: 'sprint', note: 'Shift+W: grab the 3.40 m wall' },
+      W(1.0, 'W: climb'),
+      idle(0.4, { note: 'hold still: limbs stay planted' }),
+      { dur: 1.1, move: [-1, 0], gait: 'walk', note: 'A: sideways' },
+      { dur: 1.1, move: [1, 0], gait: 'walk', note: 'D: sideways' },
+      W(2.2, 'W: up to the top and over'),
+      idle(0.8),
+      { dur: 0.1, teleport: { pos: [CLIMB_X - 1.6, 0, -16], yaw: E }, camYaw: E },
+      { dur: 0.7, move: [0, 1], gait: 'sprint', note: 'Shift+W: grab the rock' },
+      W(2.6, 'W: climb the rock'),
+      idle(0.8),
+      { dur: 0.1, teleport: { pos: [3.0, 0, 26], yaw: E }, camYaw: E, camPitch: 0.12 },
+      { dur: 0.7, move: [0, 1], gait: 'sprint', note: 'Shift+W: grab the house wall' },
+      W(1.2, 'W: climb under the eave'),
+      idle(0.3),
+      { dur: 0.05, jump: true, note: 'Space: leap out to the eave lip' },
+      idle(1.1, { note: 'hang' }),
+      W(1.4, 'W: pull up onto the roof'),
+      idle(0.8),
+      { dur: 0.1, teleport: { pos: [1.2, 0, CRAWL_GAP.z], yaw: E }, camYaw: E, camPitch: 0.2 },
+      { dur: 0.6, crawl: true, note: 'Z: get down' },
+      { dur: 11.5, move: [0, 1], gait: 'walk', crawl: true, note: 'crawl under the 0.85 m gap' },
+      idle(1.0, { note: 'Z: rise' }),
     ],
   });
 }

@@ -34,9 +34,9 @@ export class CameraRig {
     return hit ? { toi: hit.time_of_impact, owner: this.y.owners.get(hit.collider.handle) ?? null } : null;
   }
 
-  update(dt: number, sole: { x: number; y: number; z: number }, crouched: boolean): CameraPose {
+  update(dt: number, sole: { x: number; y: number; z: number }, crouched: boolean, crawling = false): CameraPose {
     // Pivot height follows stance.
-    const wantH = crouched ? ASSUMPTIONS.crouchPivotHeight : CAMERA.pivotHeight;
+    const wantH = crawling ? ASSUMPTIONS.crawlPivotHeight : crouched ? ASSUMPTIONS.crouchPivotHeight : CAMERA.pivotHeight;
     const k = 1 - Math.exp((-dt * 4.6) / ASSUMPTIONS.pivotEaseS);
     this.pivotH += (wantH - this.pivotH) * k;
 

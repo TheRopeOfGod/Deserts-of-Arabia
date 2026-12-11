@@ -167,6 +167,13 @@ box('tunnel_wall_n', [5.5, 0.85, -15 + 1.0], [2.5, 0.85, 0.2], 'wall');
 box('tunnel_wall_s', [5.5, 0.85, -15 - 1.0], [2.5, 0.85, 0.2], 'wall');
 label('LOW CEILING 1.40 m', [3, 2.1, -15], 'crouch C · stand must be refused inside');
 
+// ── Crawl gap (underside 0.85 m: crawl 0.72 fits, crouch 1.16 does not) ─────
+export const CRAWL_GAP = { x0: 3, x1: 8, z: -25, underside: 0.85, halfWidth: 0.8 };
+box('crawl_roof', [5.5, CRAWL_GAP.underside + 0.15, -25], [2.5, 0.15, 1.1], 'ceiling');
+box('crawl_wall_n', [5.5, 0.5, -25 + 1.0], [2.5, 0.5, 0.2], 'wall');
+box('crawl_wall_s', [5.5, 0.5, -25 - 1.0], [2.5, 0.5, 0.2], 'wall');
+label('CRAWL GAP 0.85 m', [3, 1.6, -25], 'Z to crawl · crouch must be refused inside');
+
 // ── Door in a wall, lintel 1.95 m, hinged leaf ──────────────────────────────
 export const DOOR_WALL_X = 5;
 box('doorwall_n', [DOOR_WALL_X, 1.5, -19 + 0.5 + 1.25], [0.15, 1.5, 1.25], 'wall');
@@ -183,6 +190,8 @@ label('SHALLOW WATER 0.45 m', [2, 1.0, 19], 'wade flag only (no swim)');
 box('eave_house', [6.5, 1.15, 26], [1.5, 1.15, 2], 'wall');
 box('eave_roof', [6.0, 2.4, 26], [2.0, 0.1, 2.3], 'roof', PLASTER_DARK);
 label('EAVE 2.30 m', [4, 3.1, 26], 'camera under eave (M04)');
+// The eave's outer edge is a real lip: climb the house wall, Space leaps up and out to catch it, W pulls onto the roof.
+ledges.push({ id: 'eave_lip', a: [4.0, 2.5, 23.9], b: [4.0, 2.5, 28.1], topNormal: [0, 1, 0], owner: 'eave_roof', handSeparation: 0.4 });
 
 // ── Climbing fixtures at x = 26..30 (A3 queries only; no climb actions) ─────
 export const CLIMB_X = 26; // wall face toward −X at this x

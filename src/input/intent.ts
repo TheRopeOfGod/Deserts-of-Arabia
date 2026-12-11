@@ -10,6 +10,7 @@ export interface Intent {
   gait: Gait;
   jump: boolean; // held state; the motor detects the press edge
   crouch: boolean; // desired crouch state (toggle/hold resolved by the input layer)
+  crawl?: boolean; // desired crawl state (toggle); overrides crouch
   precision: boolean; // hold RMB: face camera focus, back/strafe speeds
   interact: boolean; // held state; edge = interact
   camYaw: number;
@@ -22,6 +23,7 @@ export const neutralIntent = (camYaw = 0, camPitch = 0.25): Intent => ({
   gait: 'jog',
   jump: false,
   crouch: false,
+  crawl: false,
   precision: false,
   interact: false,
   camYaw,

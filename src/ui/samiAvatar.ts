@@ -6,10 +6,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import samiUrl from '../../production/02_Characters/Sami_Game/Sami_game.glb?url';
 import clipMeta from '../../production/02_Characters/Sami_Game/clips.json';
 import type { MotorTelemetry } from '../motor/motor';
+import { ClimbRig, type SurfaceProbe } from './climbRig';
 
 type Meta = Record<string, { duration: number; loop: boolean; speed_mps?: number; climb_speed_mps?: number }>;
 const META = clipMeta as unknown as Meta;
-const ONE_SHOT = new Set(['jump_takeoff', 'land_soft', 'land_hard', 'ledge_reach', 'mantle_low', 'mantle_high', 'vault', 'drop', 'pivot_l', 'pivot_r', 'rise', 'fall']);
+const ONE_SHOT = new Set(['jump_takeoff', 'land_soft', 'land_hard', 'roll', 'ledge_reach', 'mantle_low', 'mantle_high', 'vault', 'drop', 'pivot_l', 'pivot_r', 'rise', 'fall']);
 
 export class SamiAvatar {
   group = new THREE.Group();
@@ -24,6 +25,10 @@ export class SamiAvatar {
   private yawRate = 0;
   private lastState = '';
   onError?: (e: unknown) => void;
+  climb?: ClimbRig;
+  private probe: SurfaceProbe | null = null;
+  private prevPos = new THREE.Vector3();
+  private vel = new THREE.Vector3();
 
   constructor() {
     new GLTFLoader().load(
@@ -46,12 +51,19 @@ export class SamiAvatar {
           a.clampWhenFinished = oneShot;
           this.actions.set(c.name, a);
         }
+        this.climb = new ClimbRig(g.scene, this.probe);
         this.play('idle', 1, 0);
         this.ready = true;
       },
       undefined,
       (e) => this.onError?.(e),
     );
+  }
+
+  /** Ray-cast against the world so hands and feet grip the real surface while climbing. */
+  setSurfaceProbe(p: SurfaceProbe) {
+    this.probe = p;
+    this.climb?.setProbe(p);
   }
 
   get clipNames() {
@@ -88,20 +100,26 @@ export class SamiAvatar {
     this.time += dt;
     const dyaw = Math.atan2(Math.sin(yaw - this.prevYaw), Math.cos(yaw - this.prevYaw));
     this.prevYaw = yaw;
+    if (dt > 0) this.vel.subVectors(this.group.position, this.prevPos).divideScalar(dt);
+    this.prevPos.copy(this.group.position);
+    const climbing = t.state === 'wallclimb' || (t.state === 'reach' && !!t.action && (t.action.startsWith('grab wall') || t.action === 'climb leap'));
     this.yawRate = dt > 0 ? this.yawRate * 0.7 + (dyaw / dt) * 0.3 : this.yawRate;
 
     // events
     if (t.state !== this.lastState) {
       if (t.state === 'mantle') this.oneShot(t.action === 'step-up' ? 'mantle_low' : 'mantle_high', t.action === 'step-up' ? 0.55 : 0.9);
       if (t.state === 'vault') this.oneShot('vault', 0.55);
-      if (t.state === 'reach' && t.action === 'climb leap') this.oneShot('rise', 0.3);
-      else if (t.state === 'reach' && t.action !== 'grab wall') this.oneShot('ledge_reach', 0.18);
-      if (this.lastState === 'air' && t.state === 'ground') this.oneShot(t.landingSpeed > 6 ? 'land_hard' : 'land_soft', t.landingSpeed > 6 ? 0.5 : 0.3);
+      if (t.state === 'reach' && !climbing) this.oneShot('ledge_reach', t.action === 'leap to lip' ? 0.5 : 0.18);
+      if (this.lastState === 'air' && t.state === 'ground') {
+        if (t.landingSpeed > 6 && t.actualSpeed > 2.5) this.oneShot('roll', 0.8); // fast and hard: roll it out
+        else this.oneShot(t.landingSpeed > 6 ? 'land_hard' : 'land_soft', t.landingSpeed > 6 ? 0.5 : 0.3);
+      }
       this.lastState = t.state;
     }
     if (t.jumpedThisTick) this.oneShot('jump_takeoff', 0.12); // push-off, then the tuck (rise)
     if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach' || (t.state === 'air' && this.overlay.name === 'jump_takeoff'))) {
       this.mixer.update(dt);
+      this.climb?.apply(dt, false, this.group.position, t.wallNormal, this.vel);
       return;
     }
     this.overlay = null;
@@ -115,6 +133,11 @@ export class SamiAvatar {
 
     switch (t.state) {
       case 'ground': {
+        if (t.crawling) {
+          if (sp < 0.08) this.play('crawl_idle', 1);
+          else this.play('crawl_f', clamp(sp / 0.3, 0.6, 2.4));
+          break;
+        }
         if (t.crouched) {
           if (sp < 0.12) this.play('crouch_idle', 1);
           else sync('crouch_walk', sp);
@@ -139,13 +162,16 @@ export class SamiAvatar {
         this.play(t.vel[1] > 0.4 ? 'rise' : 'fall', 1, 0.12);
         break;
       case 'reach':
-        if (t.action === 'grab wall') this.play('ladder_up', 1);
+        if (climbing) this.play('hang', 1, 0.15);
         break;
       case 'hang':
         this.play('hang', 1, 0.15);
         break;
-      case 'ladder':
-      case 'wallclimb': {
+      case 'wallclimb':
+        // body from the hang capture; hands and feet are placed on the real surface by the climb rig
+        this.play('hang', 1, 0.2);
+        break;
+      case 'ladder': {
         const vy = t.vel[1];
         const moving = Math.abs(vy) > 0.05 || t.actualSpeed > 0.1;
         const clip = vy < -0.05 ? 'ladder_down' : 'ladder_up';
@@ -158,5 +184,6 @@ export class SamiAvatar {
         break;
     }
     this.mixer.update(dt);
+    this.climb?.apply(dt, climbing, this.group.position, t.wallNormal, this.vel);
   }
 }

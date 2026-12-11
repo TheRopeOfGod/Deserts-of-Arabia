@@ -7,7 +7,7 @@ import { LiveInput, loadSettings, saveSettings, DEFAULT_KEYS, type Action } from
 import { neutralIntent, type Intent } from './input/intent';
 import { queryLedge, type LedgeResult } from './traversal/ledgeQuery';
 import { SPAWN } from './simulation/course';
-import { initPhysics } from './simulation/world';
+import { initPhysics, QUERY_WORLD } from './simulation/world';
 import { YardSim } from './simulation/yardSim';
 import { ReplayDriver } from './simulation/replayDriver';
 import { REPLAYS, replayById } from './simulation/replays';
@@ -41,6 +41,13 @@ async function boot() {
   ys.scene.add(mannequin.group);
   const sami = new SamiAvatar();
   sami.onError = (e) => console.error('Sami model failed to load', e);
+  {
+    const R = sim.yard.R;
+    sami.setSurfaceProbe((o, d, max) => {
+      const hit = sim.yard.world.castRay(new R.Ray({ x: o.x, y: o.y, z: o.z }, { x: d.x, y: d.y, z: d.z }), max, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, sim.motor.collider);
+      return hit ? o.clone().addScaledVector(d, hit.timeOfImpact) : null;
+    });
+  }
   ys.scene.add(sami.group);
   const prevInterp = new THREE.Vector3();
   const canvas = $('#view') as unknown as HTMLCanvasElement;
@@ -208,14 +215,14 @@ async function boot() {
       ys.doorMeshes[i].rotation.y = d.yaw;
     });
 
-    const pose = rig.update(frameDt, interp, m.crouched);
+    const pose = rig.update(frameDt, interp, m.crouched, m.crawling);
     if (view === 'follow') {
       camera.position.set(...pose.eye);
       camera.lookAt(pose.pivot[0], pose.pivot[1], pose.pivot[2]);
     } else {
       sideRig.yaw = yaw + Math.PI / 2;
       sideRig.pitch = 0.12;
-      const sp = sideRig.update(frameDt, interp, m.crouched);
+      const sp = sideRig.update(frameDt, interp, m.crouched, m.crawling);
       camera.position.set(...sp.eye);
       camera.lookAt(sp.pivot[0], sp.pivot[1] - 0.45, sp.pivot[2]);
     }
@@ -259,7 +266,8 @@ async function boot() {
   const hint = (t: NonNullable<typeof sim.motor.t>) => {
     if (t.state === 'hang') return 'Space or hold W: climb up · C: let go';
     if (t.state === 'ladder') return 'W / S: climb · C: let go';
-    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · Space leap up / pull up at the top · C let go';
+    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · Space: leap up, catch an overhang lip, or pull up at the top · C let go';
+    if (t.crawling) return 'crawling · Z to rise (only where there is room) · C to crouch';
     if (t.state === 'ground' && ledge?.ok) return 'Space or Shift+W: climb onto this edge';
     if (t.state === 'ground' && ledge && /reach/.test(ledge.reason)) return 'too high to reach from standing: jump at it';
     return 'hold Shift+W into any wall, ladder, edge or rail to climb it';
@@ -271,7 +279,7 @@ async function boot() {
     const lines = [
       `<b>${driver ? `REPLAY ${driver.replay.id}` : 'LIVE INPUT'}</b> ${driver ? `t=${fmt(driver.t)}/${fmt(driver.duration)} s ${driver.note ? '· ' + driver.note : ''}` : ''}`,
       `tick ${t.tick} · physics 60 Hz fixed · display ${fmt(fpsEMA, 0)} fps${FPS_CAP ? ` (cap ${FPS_CAP})` : ''} · catch-up ${sim.stepper.lastTicks}`,
-      `state <b>${t.state}</b>${t.crouched ? ' · CROUCH 1.16 m' : ' · stand 1.72 m'}${t.standBlocked ? ' · <span class="warn">stand blocked by ceiling</span>' : ''}${t.wading ? ` · wading ${fmt(t.wadeDepth)} m` : ''}`,
+      `state <b>${t.state}</b>${t.crawling ? ' · CRAWL 0.72 m' : t.crouched ? ' · CROUCH 1.16 m' : ' · stand 1.72 m'}${t.standBlocked ? ' · <span class="warn">stand blocked by ceiling</span>' : ''}${t.wading ? ` · wading ${fmt(t.wadeDepth)} m` : ''}`,
       `speed actual <b>${fmt(t.actualSpeed)}</b> m/s · commanded ${fmt(t.commandedSpeed)} · gait ${lastIntent.gait}${lastIntent.precision ? ' · precision' : ''}`,
       `sole (${t.sole.map((v) => fmt(v, 3)).join(', ')}) · vy ${fmt(t.vel[1])}`,
       `ground ${t.grounded ? 'yes' : 'no'} · normal ${t.groundNormal ? t.groundNormal.map((v) => fmt(v)).join(',') : '—'} · ${fmt(t.groundAngleDeg, 1)}° · owner ${t.groundOwner ?? '—'}`,

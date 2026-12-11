@@ -1,6 +1,6 @@
 import type { Gait, Intent } from './intent';
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'walkToggle' | 'jump' | 'crouch' | 'interact' | 'precisionToggle';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'walkToggle' | 'jump' | 'crouch' | 'crawl' | 'interact' | 'precisionToggle';
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW',
@@ -11,6 +11,7 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   walkToggle: 'KeyQ',
   jump: 'Space',
   crouch: 'KeyC',
+  crawl: 'KeyZ',
   interact: 'KeyE',
   precisionToggle: 'KeyV',
 };
@@ -52,6 +53,7 @@ export class LiveInput {
   held = new Set<string>();
   rmb = false;
   crouchOn = false;
+  crawlOn = false;
   walkOn = false;
   precisionLatched = false;
   camYaw = Math.PI / 2;
@@ -109,6 +111,8 @@ export class LiveInput {
     if ([k.jump, 'Tab'].includes(e.code)) e.preventDefault();
     if (down && !e.repeat) {
       if (e.code === k.crouch && this.settings.crouchMode === 'toggle') this.crouchOn = !this.crouchOn;
+      if (e.code === (k.crawl ?? 'KeyZ')) this.crawlOn = !this.crawlOn;
+      if (e.code === k.crouch) this.crawlOn = false; // C from a crawl rises to a crouch
       if (e.code === k.walkToggle) this.walkOn = !this.walkOn;
       if (e.code === k.precisionToggle) this.precisionLatched = !this.precisionLatched;
     }
@@ -128,7 +132,8 @@ export class LiveInput {
       moveZ,
       gait,
       jump: h('jump'),
-      crouch,
+      crouch: crouch || this.crawlOn,
+      crawl: this.crawlOn,
       precision: this.rmb || this.precisionLatched,
       interact: h('interact'),
       camYaw: this.camYaw,

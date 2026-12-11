@@ -1,8 +1,8 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `bba06f5+dirty` · 2026-12-11T04:32:35.314Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `4978474+dirty` · 2026-12-11T04:49:48.907Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.10GHz · physics 60 Hz (headless Rapier, no renderer)
 
-**67 pass · 0 fail · 7 unverified**
+**70 pass · 0 fail · 7 unverified**
 
 | Gate | ID | Test | Status | Expected | Observed | Replay |
 |---|---|---|---|---|---|---|
@@ -73,7 +73,10 @@ Commit `bba06f5+dirty` · 2026-12-11T04:32:35.314Z · Node v22.23.5 · Linux 6.1
 | M06 | M06-sw-blocked | Shift+W at blocked roof: no pull-up into the blocker | PASS | stays on wall below lip; no penetration; no jump pressed | max y 1.410; end y 1.410; penetrating 0; ground→reach→wallclimb |  |
 | M06 | M06-sw-letgo | C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs | PASS | falls off wall; open ground: no climb | after C: air→ground→reach→wallclimb; open ground states air→ground |  |
 | M06 | M06-leap | Space on the wall: leaps up, then pulls up at the top (3.40 m wall, Space only after grabbing) | PASS | ≥2 leaps, ends standing on top, no penetration, no single-tick jump | 2 leaps; end y 3.415; max step 0.098; penetrating 0 |  |
+| M06 | M06-eave | Under an overhang: Space leaps out to the eave lip, hangs, W pulls onto the roof | PASS | leap to lip → hang → on the 2.5 m roof, no penetration | end (5.19, 2.51, 26.00); penetrating 0; max step 0.110; grab wall→climbing up→on wall→leap to lip→hang→mantle_high |  |
 | M06 | M06-over | Thin 3 m wall (0.4 m): climbs up and over, lands on the far side | PASS | ends on the ground beyond the wall | end (19.29, 0.01, -1.00); penetrating 0; grab wall→climbing up→climb over |  |
+| M02 | M02-crawl | Crawl gap 0.85 m: Z crawls through, crouch is refused at the entrance | PASS | crawl exits beyond x 8.3; crouch stops before x 3.0 | crawl end x 10.107; crouch end x 2.705; penetrating 0 |  |
+| M02 | M02-crawl-refuse | Release crawl under the 0.85 m gap: stays crawling until clear | PASS | still crawling, no overlap | x 4.425; crawling true |  |
 | M05 | M05-visual | Catch/hang/mantle with authored clips: hand bones planted, no root snap | UNVERIFIED | authored ledge_reach/hang/mantle clips + baked pelvis curves | UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3) |  |
 | M06 | M06-rock | Rough rock hold chain with hand-contact clips | UNVERIFIED | hold-contact clips | UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips |  |
 | M06 | M06-save | Save while hanging reloads at safe anchor | UNVERIFIED | save system (ticket E) | UNVERIFIED: persistence not in scope until ticket E |  |

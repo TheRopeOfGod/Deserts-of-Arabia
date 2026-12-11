@@ -552,7 +552,32 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     if (t.action && twActs[twActs.length - 1] !== t.action) twActs.push(t.action);
   }
   const tw = { end: [...twSim.t.sole] as Vec3, pen: twPen, acts: twActs };
+  {
+    // Assassin's Creed-style: climb the eave house wall, Space under the roof leaps up and out to the eave lip, hang, W pulls up.
+    const ev = go([3.0, 0, 26], 420, (i) => ({ moveZ: i < 150 || (i > 220 && i < 300) ? 1 : 0, gait: i < 60 ? 'sprint' : 'jog', jump: i === 160 }));
+    const hung = ev.acts.includes('leap to lip') && ev.acts.includes('hang');
+    rec('M06', 'M06-eave', 'Under an overhang: Space leaps out to the eave lip, hangs, W pulls onto the roof', hung && Math.abs(ev.end[1] - 2.5 - CAPSULE.skin) < 0.05 && ev.pen === 0 && ev.maxStep <= 0.12, 'leap to lip → hang → on the 2.5 m roof, no penetration', `end (${ev.end.map((x) => f(x, 2)).join(', ')}); penetrating ${ev.pen}; max step ${f(ev.maxStep)}; ${ev.acts.join('→')}`);
+  }
   rec('M06', 'M06-over', 'Thin 3 m wall (0.4 m): climbs up and over, lands on the far side', tw.end[0] > 18.4 && Math.abs(tw.end[1] - CAPSULE.skin) < 0.03 && tw.pen === 0, 'ends on the ground beyond the wall', `end (${tw.end.map((x) => f(x, 2)).join(', ')}); penetrating ${tw.pen}; ${tw.acts.join('→')}`);
+}
+{
+  // Crawl gap 0.85 m: crawl (Z) gets through; crouch alone is blocked at the entrance.
+  const run = (crawl: boolean) => {
+    const sim = new YardSim([1.2, 0, -25], E);
+    let pen = 0;
+    for (let i = 0; i < 900; i++) {
+      sim.tick(it({ moveZ: 1, gait: 'walk', crouch: true, crawl } as Partial<Intent>));
+      if (sim.traversal.penetrating()) pen++;
+    }
+    return { end: [...sim.t.sole] as Vec3, pen, crawling: sim.motor.crawling };
+  };
+  const cr = run(true), cu = run(false);
+  rec('M02', 'M02-crawl', 'Crawl gap 0.85 m: Z crawls through, crouch is refused at the entrance', cr.end[0] > 8.3 && cu.end[0] < 3.0 && cr.pen === 0, 'crawl exits beyond x 8.3; crouch stops before x 3.0', `crawl end x ${f(cr.end[0])}; crouch end x ${f(cu.end[0])}; penetrating ${cr.pen}`);
+  // Releasing crawl inside the gap must not rise into the ceiling.
+  const sim = new YardSim([1.2, 0, -25], E);
+  for (let i = 0; i < 330; i++) sim.tick(it({ moveZ: 1, gait: 'walk', crouch: true, crawl: true } as Partial<Intent>));
+  for (let i = 0; i < 60; i++) sim.tick(it({ crouch: false, crawl: false } as Partial<Intent>));
+  rec('M02', 'M02-crawl-refuse', 'Release crawl under the 0.85 m gap: stays crawling until clear', sim.motor.crawling && !sim.traversal.penetrating(), 'still crawling, no overlap', `x ${f(sim.t.sole[0])}; crawling ${sim.motor.crawling}`);
 }
 rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
 rec('M06', 'M06-rock', 'Rough rock hold chain with hand-contact clips', null, 'hold-contact clips', 'UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips');

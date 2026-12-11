@@ -23,6 +23,14 @@ export const CAPSULE = {
   get crouchCenterAboveSole() {
     return this.crouchHeight / 2; // 0.58
   },
+  /** Crawl (hands and knees): body ~0.6 m tall at the shoulders; upright capsule stand-in for the low body. */
+  crawlHeight: 0.72,
+  get crawlHalfSegment() {
+    return (this.crawlHeight - 2 * this.radius) / 2; // 0.08
+  },
+  get crawlCenterAboveSole() {
+    return this.crawlHeight / 2; // 0.36
+  },
 };
 
 export const SPEED = {
@@ -70,6 +78,8 @@ export const LEDGE = {
  */
 export const ASSUMPTIONS = {
   crouchMoveSpeed: SPEED.walk, // spec names crouch_walk clip but no speed
+  crawlPivotHeight: 0.55, // camera pivot while crawling (below the 0.85 m crawl gap)
+  crawlMoveSpeed: 0.6, // hands-and-knees crawl (owner request 2026-12-11); not in the spec
   crouchPivotHeight: 0.95, // camera pivot while crouched (spec: "near 1.45" standing)
   pivotEaseS: 0.15,
   groundProbeKeep: 0.08, // hysteresis: stay grounded while floor is within this

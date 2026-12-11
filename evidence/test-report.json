@@ -2,13 +2,13 @@
   "env": {
     "node": "v22.23.5",
     "os": "Linux 6.18.44-fc-v1523 x64",
-    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "physicsHz": 60,
-    "commit": "bba06f5+dirty",
-    "date": "2026-12-11T04:32:35.314Z"
+    "commit": "4978474+dirty",
+    "date": "2026-12-11T04:49:48.907Z"
   },
   "counts": {
-    "PASS": 67,
+    "PASS": 70,
     "UNVERIFIED": 7
   },
   "results": [
@@ -576,11 +576,35 @@
     },
     {
       "gate": "M06",
+      "id": "M06-eave",
+      "name": "Under an overhang: Space leaps out to the eave lip, hangs, W pulls onto the roof",
+      "status": "PASS",
+      "expected": "leap to lip → hang → on the 2.5 m roof, no penetration",
+      "observed": "end (5.19, 2.51, 26.00); penetrating 0; max step 0.110; grab wall→climbing up→on wall→leap to lip→hang→mantle_high"
+    },
+    {
+      "gate": "M06",
       "id": "M06-over",
       "name": "Thin 3 m wall (0.4 m): climbs up and over, lands on the far side",
       "status": "PASS",
       "expected": "ends on the ground beyond the wall",
       "observed": "end (19.29, 0.01, -1.00); penetrating 0; grab wall→climbing up→climb over"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-crawl",
+      "name": "Crawl gap 0.85 m: Z crawls through, crouch is refused at the entrance",
+      "status": "PASS",
+      "expected": "crawl exits beyond x 8.3; crouch stops before x 3.0",
+      "observed": "crawl end x 10.107; crouch end x 2.705; penetrating 0"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-crawl-refuse",
+      "name": "Release crawl under the 0.85 m gap: stays crawling until clear",
+      "status": "PASS",
+      "expected": "still crawling, no overlap",
+      "observed": "x 4.425; crawling true"
     },
     {
       "gate": "M05",

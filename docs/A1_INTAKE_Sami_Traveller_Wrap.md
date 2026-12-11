@@ -116,3 +116,19 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
   - Idle is now one balanced frame (CMU 137_28 at 30.0 s) held with procedural breathing: chest ±1.2°, collarbones ±0.8°, hips ±3 mm.
   - The forward and sideways corrections now use the hips' own axes. Hip roll is 0.0° in idle and ≤2° in locomotion.
 - **Evidence:** evidence/a1/idle_three_views.png. 67 pass, check_rig all pass.
+
+### Fifth round (2026-12-11): "invisible ladder", Assassin's Creed edge leap, crawling. Free sources only (owner: nothing paid)
+- **Climbing:**
+  - Wall climb no longer plays ladder clips. The body takes the CMU 01_04 hang pose.
+  - `ClimbRig` ray-casts each hand and foot onto the real collision surface: walls, rock, and the top edge near the top.
+  - Limbs stay planted and step in diagonal pairs (left hand + right foot, then right hand + left foot) when they drift 0.20 m from their rest grip. Swinging limbs arc off the surface, and the IK is analytic two-bone with elbow and knee poles.
+- **Eave leap-to-lip:**
+  - New authored anchor `eave_lip` on the eave roof edge (2.5 m).
+  - On a wall, Space looks for a lip 0.1 below to 1.3 m above the hands and up to 1.6 m out. It sweeps out from under the overhang, then up, hangs on the open side, and W pulls onto the roof. Test M06-eave.
+- **Crawl:**
+  - Z toggles crawl: capsule 0.72 m, 0.6 m/s, camera pivot 0.55 m.
+  - Rising waits for clearance. No climbing starts from a crawl.
+  - Fixture: 0.85 m crawl gap at z −25. Tests M02-crawl and M02-crawl-refuse.
+- **Clips:** hang (CMU 01_04), crawl_f / crawl_idle (CMU 111_03), mantle_low (Quaternius ClimbUp_1m), roll (Quaternius Roll, played on fast hard landings).
+- **Bridge:** Quaternius UAL (UE-mannequin skeleton) feeds into retarget_extract.py through a bone-name map. Hand-authored clips skip the spine clean-up.
+- **Results:** 70 pass · 0 fail · 7 unverified. check_rig all pass. Evidence: evidence/clips/sami_climb_crawl.mp4.
