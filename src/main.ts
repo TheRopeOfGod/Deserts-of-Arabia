@@ -22,7 +22,8 @@ const CAPTURE = params.get('capture') === '1';
 const FPS_CAP = Number(params.get('fps') ?? 0);
 let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
 let overlayOn = params.get('overlay') !== '0';
-let collisionOn = params.get('collision') !== '0';
+// collision boxes: a debug view, on by default only in the movement test yard (F1 toggles; ?collision=1/0 forces)
+let collisionOn = params.has('collision') ? params.get('collision') !== '0' : MAP !== 'reedbank';
 type Body = 'sami' | 'mannequin' | 'capsule';
 const BODIES: Body[] = ['sami', 'mannequin', 'capsule'];
 let body: Body = (BODIES as string[]).includes(params.get('body') ?? '') ? (params.get('body') as Body) : 'sami';
