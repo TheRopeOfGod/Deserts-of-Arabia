@@ -87,6 +87,8 @@ clip('mantle_low', src='40_07', t0=11.2, t1=12.4, heading='travel', ground='star
 clip('mantle_high', src='40_06', t0=2.5, t1=3.6, heading='travel', ground='start', root_curve=True, note='second step-up take; no high mantle capture in CMU')
 clip('vault', src='40_07', t0=17.6, t1=18.8, heading='travel', ground='start', root_curve=True)
 clip('drop', src='81_12', t0=1.2, t1=2.4, heading='facing', ground='end', root_curve=True, note='CMU "jump backwards off ledge"')
+clip('q_climb_up_1m', src='ual2_ClimbUp_1m', heading='travel', ground='start', root_curve=True, note='Quaternius UAL2 (CC0) ClimbUp_1m — preview, not wired to gameplay yet')
+clip('q_roll', src='ual1_Roll', heading='travel', ground='min', root_curve=True, note='Quaternius UAL1 (CC0) Roll — preview')
 
 BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natural stance ≈ 0–3°
     'idle': 1, 'walk_f': 2, 'walk_b': 1, 'walk_side_src': 1, 'walk_side_mirror': 1, 'pivot_l': 1, 'pivot_r': 1,

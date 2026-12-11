@@ -37,3 +37,5 @@ Terms, from the conversion's READMEFIRST: CMU places no restrictions on use of t
 | `drop` | CMU 81_12 (cgspeed BVH), 1.20–2.40 s | 1.20 s | one-shot |  | CMU "jump backwards off ledge" |
 
 All clips are in place: horizontal root travel is removed and recorded as `travel_m`. For mantle/vault/drop, the full root path is kept in `root_curve`. Foot plant windows are in `contacts`.
+
+**Additional animation (preview clips q_*):** Quaternius — Universal Animation Library 1 & 2, Standard editions, CC0 1.0 (public domain); credit given voluntarily. https://quaternius.com

@@ -98,19 +98,72 @@ def sample_source(src, frames, mirror):
         out.append(d)
     return out
 
+# Quaternius Universal Animation Library (CC0, UE-mannequin skeleton): rename its bones to the CMU names
+# this script maps from, so the same alignment code applies. Jobs: ual1:<Action> / ual2:<Action>.
+UE2CMU = {'pelvis': 'Hips', 'spine_01': 'LowerBack', 'spine_02': 'Spine', 'spine_03': 'Spine1', 'Head': 'Head'}
+for sd, S, c in (('l', 'Left', 'L'), ('r', 'Right', 'R')):
+    UE2CMU.update({f'clavicle_{sd}': f'{S}Shoulder', f'upperarm_{sd}': f'{S}Arm', f'lowerarm_{sd}': f'{S}ForeArm',
+                   f'hand_{sd}': f'{S}Hand', f'middle_01_{sd}': f'{S}FingerBase', f'thumb_01_{sd}': f'{c}Thumb',
+                   f'thigh_{sd}': f'{S}UpLeg', f'calf_{sd}': f'{S}Leg', f'foot_{sd}': f'{S}Foot', f'ball_{sd}': f'{S}ToeBase'})
+UAL_SRC = {}
+
+def ual_source(lib):
+    if lib not in UAL_SRC:
+        scene.render.fps = 30
+        before = set(bpy.data.objects)
+        bpy.ops.import_scene.gltf(filepath=os.path.join(os.environ.get('UAL_DIR', '/home/claude/ual'), f'{lib.upper()}.glb'))
+        new = [o for o in bpy.data.objects if o not in before]
+        a = [o for o in new if o.type == 'ARMATURE'][0]
+        for o in new:
+            if o.type == 'MESH':
+                o.hide_viewport = True
+        acts = {act.name: act for act in bpy.data.actions if act not in UAL_SRC.get('_seen', set())}
+        UAL_SRC.setdefault('_seen', set()).update(acts.values())
+        UAL_SRC[lib] = (a, acts)
+    return UAL_SRC[lib]
+
+def set_action(obj, act):
+    obj.animation_data_create()
+    obj.animation_data.action = act
+    if hasattr(obj.animation_data, 'action_slot') and act.slots:
+        obj.animation_data.action_slot = act.slots[0]
+
+def sample_ual(src, frames):
+    out = sample_source(src, frames, False)
+    res = []
+    for d in out:
+        e = {UE2CMU[k]: v for k, v in d.items() if k in UE2CMU}
+        e['Neck'] = e['Neck1'] = d['neck_01']
+        res.append(e)
+    return res
+
 for job in JOBS:
     cid, _, flag = job.partition(':')
-    mirror = flag == 'mirror'
-    subj = cid.split('_')[0].zfill(3)
-    path = os.path.join(BVH_DIR, subj, f'{cid}.bvh')
-    bpy.ops.object.select_all(action='DESELECT')
-    bpy.ops.import_anim.bvh(filepath=path, axis_forward='-Z', axis_up='Y', global_scale=1.0, frame_start=1,
-                            use_fps_scale=False, update_scene_fps=False, update_scene_duration=False, rotate_mode='QUATERNION')
-    src = bpy.context.view_layer.objects.active
-    nframes = int(src.animation_data.action.frame_range[1])
-    frames = list(range(2, nframes + 1, 4))  # frame 1 is the added T-pose
-    S0 = sample_source(src, [1], mirror)[0]
-    samples = sample_source(src, frames, mirror)
+    if cid in ('ual1', 'ual2'):
+        lib, aname = cid, flag
+        src, acts = ual_source(lib)
+        act = next(v for k, v in acts.items() if k == aname or k.startswith(aname + '|') or k.endswith('|' + aname) or k.split('.')[0] == aname)
+        tpose = next(v for k, v in acts.items() if k.startswith('A_TPose'))
+        set_action(src, tpose)
+        S0 = sample_ual(src, [int(tpose.frame_range[0])])[0]
+        set_action(src, act)
+        f0, f1 = map(int, act.frame_range)
+        frames = list(range(f0, f1 + 1))
+        samples = sample_ual(src, frames)
+        cid = f'{lib}_{aname}'
+        mirror = False
+    else:
+        mirror = flag == 'mirror'
+        subj = cid.split('_')[0].zfill(3)
+        path = os.path.join(BVH_DIR, subj, f'{cid}.bvh')
+        bpy.ops.object.select_all(action='DESELECT')
+        bpy.ops.import_anim.bvh(filepath=path, axis_forward='-Z', axis_up='Y', global_scale=1.0, frame_start=1,
+                                use_fps_scale=False, update_scene_fps=False, update_scene_duration=False, rotate_mode='QUATERNION')
+        src = bpy.context.view_layer.objects.active
+        nframes = int(src.animation_data.action.frame_range[1])
+        frames = list(range(2, nframes + 1, 4))  # frame 1 is the added T-pose
+        S0 = sample_source(src, [1], mirror)[0]
+        samples = sample_source(src, frames, mirror)
     # alignment per mapped bone
     C = {}
     def frame(y, hint):
@@ -174,7 +227,7 @@ for job in JOBS:
                 else:
                     Lrot = base.to_3x3().inverted() @ Darm
                     q = Lrot.to_quaternion()
-                    if n in SPINE_EXT_KEEP:
+                    if n in SPINE_EXT_KEEP and not cid.startswith('ual'):
                         # character lateral axis (world): rest facing is -Y, so lateral = +X turned by the hips' yaw
                         rq = W.to_quaternion() @ M['root'].to_quaternion()
                         xf = rq @ Vector((1, 0, 0)); xf.z = 0
@@ -207,4 +260,5 @@ for job in JOBS:
     print('SPINE', job, {k: round(sum(v) / len(v), 1) for k, v in SPINE_STATS.items()})
     SPINE_STATS.clear()
     print('DONE', job, len(frames), 'samples scale', round(scale, 4))
-    bpy.data.objects.remove(src, do_unlink=True)
+    if not cid.startswith('ual'):
+        bpy.data.objects.remove(src, do_unlink=True)
