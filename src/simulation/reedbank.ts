@@ -14,7 +14,8 @@ type Building = (typeof plan.buildings)[number];
 function pickMap(): string {
   const g = globalThis as { location?: { search: string }; process?: { env?: Record<string, string | undefined> } };
   const fromUrl = g.location ? new URLSearchParams(g.location.search).get('map') : null;
-  return fromUrl ?? g.process?.env?.DOA_MAP ?? 'yard';
+  // the game opens in the village (phase 2); the movement test yard is ?map=yard. Headless tests default to the yard.
+  return fromUrl ?? (g.location ? 'reedbank' : (g.process?.env?.DOA_MAP ?? 'yard'));
 }
 export const MAP: string = pickMap();
 

@@ -28,6 +28,8 @@ export interface Replay {
   camYaw: number;
   camPitch?: number;
   segs: Segment[];
+  /** map the replay was authored on (default 'yard') */
+  map?: 'yard' | 'reedbank';
 }
 
 export function replayDuration(r: Replay) {

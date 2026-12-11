@@ -408,6 +408,7 @@ REPLAYS.push({
 // Reedbank route (recorded by tests/village.ts with waypoint steering; play with ?map=reedbank)
 REPLAYS.push({
   id: 'village_route',
+  map: 'reedbank',
   title: 'Reedbank: market lane → shop stair → shop roof → plank bridge → workshop roof → ladder → lane (67,59)',
   start: { pos: [16, 0, 72], yaw: Math.PI },
   camYaw: Math.PI,
@@ -418,6 +419,7 @@ REPLAYS.push({
 // Reedbank boats: steal Fadil's mashoof, row hard downstream, swing to the bank and step ashore (?map=reedbank)
 REPLAYS.push({
   id: 'boat_theft',
+  map: 'reedbank',
   title: "Reedbank: steal Fadil's mashoof → row hard downstream → swing to the bank → step ashore",
   start: { pos: [30, 0, 5.5], yaw: Math.PI },
   camYaw: Math.PI,

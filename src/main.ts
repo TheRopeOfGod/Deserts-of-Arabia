@@ -87,9 +87,23 @@ async function boot() {
   input.onResume = () => sim.resume();
   if (!CAPTURE) sim.suspend('waiting for pointer lock');
 
+  /** reload on another map, keeping the other URL options (optionally starting a replay there) */
+  const gotoMap = (map: string, replay?: string) => {
+    const q = new URLSearchParams(location.search);
+    q.set('map', map);
+    if (replay) q.set('replay', replay);
+    else q.delete('replay');
+    location.search = q.toString();
+  };
   const startReplay = (id: string) => {
     const r = replayById(id);
     if (!r) return false;
+    if ((r.map ?? 'yard') !== MAP) {
+      // each replay belongs to one map: the boat run on the empty test yard would just stand on the grid
+      if (CAPTURE) return false;
+      gotoMap(r.map ?? 'yard', id);
+      return true;
+    }
     driver = new ReplayDriver(sim, r);
     sim.paused = false;
     sim.stepper.acc = 0;
@@ -106,7 +120,15 @@ async function boot() {
 
   // ── UI wiring ──
   const sel = $('#replay') as unknown as HTMLSelectElement;
-  sel.innerHTML = `<option value="">— live input —</option>` + REPLAYS.map((r) => `<option value="${r.id}">${r.title}</option>`).join('');
+  sel.innerHTML = `<option value="">— live input —</option>` + REPLAYS.map((r) => `<option value="${r.id}">${(r.map ?? 'yard') === MAP ? '' : (r.map === 'reedbank' ? '[village] ' : '[test yard] ')}${r.title}</option>`).join('');
+  const mapline = $('#mapline');
+  mapline.innerHTML = MAP === 'reedbank'
+    ? `Reedbank village · phase 2 · <a href="#" id="mapswitch">open the movement test yard</a>`
+    : `Movement test yard · ticket A0 · <b>test-only scene</b> · <a href="#" id="mapswitch">open Reedbank village</a>`;
+  $('#mapswitch').onclick = (e) => {
+    e.preventDefault();
+    gotoMap(MAP === 'reedbank' ? 'yard' : 'reedbank');
+  };
   sel.onchange = () => (sel.value ? startReplay(sel.value) : stopReplay());
   $('#loop').onclick = () => {
     replayLoop = !replayLoop;
