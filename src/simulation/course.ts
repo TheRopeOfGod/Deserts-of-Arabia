@@ -184,7 +184,32 @@ label('DOOR · lintel 1.95 m', [DOOR_WALL_X - 0.5, 3.3, -19], 'E toggles · leaf
 
 // ── Shallow water (sensor, surface 0.45 m) ──────────────────────────────────
 fixtures.push({ kind: 'water', id: 'water_shallow', center: [5, 0.225, 19], half: [3, 0.225, 2] });
-label('SHALLOW WATER 0.45 m', [2, 1.0, 19], 'wade flag only (no swim)');
+label('SHALLOW WATER 0.45 m', [2, 1.0, 19], 'wade only · the deep pool is west');
+
+// ── Deep pool (swim / dive), raised basin: walls 2.6 m, water 2.4 m deep ──────
+export const POOL = { x0: -12, x1: -4, z0: 14, z1: 24, wall: 0.25, h: 2.6, surface: 2.4 };
+{
+  const { x0, x1, z0, z1, wall: w, h } = POOL;
+  const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  box('pool_wall_w', [x0 + w / 2, h / 2, cz], [w / 2, h / 2, (z1 - z0) / 2], 'wall');
+  box('pool_wall_e', [x1 - w / 2, h / 2, cz], [w / 2, h / 2, (z1 - z0) / 2], 'wall');
+  box('pool_wall_s', [cx, h / 2, z0 + w / 2], [(x1 - x0) / 2 - w, h / 2, w / 2], 'wall');
+  box('pool_wall_n', [cx, h / 2, z1 - w / 2], [(x1 - x0) / 2 - w, h / 2, w / 2], 'wall');
+  fixtures.push({ kind: 'water', id: 'water_deep', center: [cx, POOL.surface / 2, cz], half: [(x1 - x0) / 2 - w, POOL.surface / 2, (z1 - z0) / 2 - w] });
+  // steps up the east side to the rim (0.24 m risers, 0.4 m treads)
+  for (let i = 0; i < 11; i++) {
+    const top = (h * (i + 1)) / 12; // 0.217 m risers up to the landing
+    box(`pool_step_${i}`, [x1 + 5.0 - 0.4 * i, top / 2, cz], [0.2, top / 2, 1.0], 'step');
+  }
+  box('pool_landing', [x1 + 0.4, h / 2, cz], [0.4, h / 2, 1.0], 'step'); // 0.8 m landing at rim height
+  // diving tower at the north end: 4.5 m deck with a ladder on its north face and a board over the water
+  box('dive_tower', [cx, 2.25, z1 + 0.7], [0.8, 2.25, 0.45], 'wall');
+  box('dive_board', [cx, 4.55, z1 - 0.6], [0.3, 0.05, 1.05], 'roof', 0x8a6a48);
+  box('dive_ladder', [cx, 2.25, z1 + 1.2], [0.3, 2.25, 0.05], 'ladder', 0x6b4f35);
+  ladders.push({ id: 'dive_ladder', bottom: [cx, 0, z1 + 1.32], top: [cx, 4.5, z1 + 1.32], rungSpacing: 0.3, faceNormal: [0, 0, 1], owner: 'dive_ladder' });
+  label('DEEP POOL 2.4 m', [x1 + 1.5, 3.6, z0 + 1], 'swim · tap Ctrl: dive · W follows the camera · Space up');
+  label('DIVING TOWER 4.5 m', [cx, 5.6, z1 + 1.5], 'ladder · run off the board');
+}
 
 // ── Eave: building with roof slab overhanging 1.0 m toward −X ───────────────
 box('eave_house', [6.5, 1.15, 26], [1.5, 1.15, 2], 'wall');

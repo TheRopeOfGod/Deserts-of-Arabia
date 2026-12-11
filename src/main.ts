@@ -267,6 +267,8 @@ async function boot() {
     if (t.state === 'hang') return 'Space or hold W: climb up · Ctrl: let go';
     if (t.state === 'ladder') return 'W / S: climb · Ctrl: let go';
     if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways (round corners) · Space: leap up / catch a lip / pull up · Space+A/D: leap sideways · Space+S: jump to the wall behind · Ctrl let go';
+    if (t.state === 'swim') return 'swimming · W/A/S/D paddle · Shift faster · tap Ctrl: dive · swim into the edge to climb out';
+    if (t.state === 'underwater') return `underwater · W goes where you look · Space up · tap Ctrl: surface · breath ${Math.round((t.breath ?? 1) * 100)}%`;
     if (t.sliding) return 'sliding · keep holding Ctrl to end flat on your stomach';
     if (t.dodging) return 'dodge roll';
     if (t.crawling) return 'prone · W crawl · tap Ctrl to rise to a crouch (only where there is room)';

@@ -366,6 +366,8 @@ export class Traversal {
       // and grabs any wall (free climb). Space keeps working as before.
       const assist = it.gait === 'sprint' && it.moveZ > 0.5 && !it.precision;
       if (t.state === 'ground' && (jumpEdge || assist) && this.tryGroundContext(t, it)) return this.advance(it, false, false);
+      if ((t.state === 'swim' || t.state === 'underwater') && (it.moveZ > 0.3 || jumpEdge) && this.tryClimbOut(t)) return this.advance(it, false, false);
+      if (assist && PATHS.freeClimb && (t.state === 'swim' || t.state === 'underwater') && this.tryWall(t)) return this.advance(it, false, false);
       if (assist && PATHS.freeClimb && (t.state === 'ground' || t.state === 'air') && this.tryWall(t)) return this.advance(it, false, false);
       return null;
     }
@@ -414,6 +416,34 @@ export class Traversal {
       this.start({ kind: 'reach', dur: 0.5, path: [cur, outPt, hangSole], weights: [0.45, 0.55], anchorId: best!.a.id, lipY: fr.lip.y, n: { x: -nn.x, z: -nn.z }, hands, hangSole, label: 'leap to lip' });
       return this.advance(it, false, false);
     };
+  }
+
+  /** Swimming into an edge whose top is within reach above the water: pull out (mantle), or over a thin rim. */
+  private tryClimbOut(t: MotorTelemetry): boolean {
+    const sole = v(t.sole);
+    const fwd = { x: Math.sin(t.yaw), z: Math.cos(t.yaw) };
+    const face = this.wallProbe(sole, fwd, 1.3, CAPSULE.radius + 0.3);
+    if (!face || Math.abs(face.n.y) > 0.35) return false;
+    const n = this.horiz(face.n);
+    const R = this.y.R;
+    const px = face.p.x - n.x * 0.12,
+      pz = face.p.z - n.z * 0.12;
+    const h = this.y.world.castRay(new R.Ray({ x: px, y: sole.y + 3.0, z: pz }, { x: 0, y: -1, z: 0 }), 3.0, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.m.collider);
+    if (!h || h.timeOfImpact <= 0) return false;
+    const topY = sole.y + 3.0 - h.timeOfImpact;
+    const above = topY - (t.waterSurface ?? sole.y + 1.38);
+    if (above < -0.3 || above > 0.9) return false;
+    const lip = { x: face.p.x, y: topY, z: face.p.z };
+    const plan = this.mantlePlan(sole, topY, lip, n);
+    if (!plan) return false;
+    this.m.setCrouched(true);
+    const tan = { x: -n.z, z: n.x };
+    const hands: [Vec3, Vec3] = [
+      [lip.x - tan.x * 0.2, topY, lip.z - tan.z * 0.2],
+      [lip.x + tan.x * 0.2, topY, lip.z + tan.z * 0.2],
+    ];
+    this.start({ kind: 'mantle', dur: PATHS.mantleHighS, path: plan.path, weights: [0.55, 0.45], anchorId: face.owner, lipY: topY, n, hands, hangSole: null, label: plan.endAir ? 'climb out (over)' : 'climb out', endCrouch: plan.endCrouch, endAir: plan.endAir });
+    return true;
   }
 
   private horiz(n: { x: number; z: number }) {

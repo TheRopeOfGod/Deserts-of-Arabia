@@ -4,11 +4,11 @@
     "os": "Linux 6.18.44-fc-v1523 x64",
     "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
     "physicsHz": 60,
-    "commit": "973703d+dirty",
-    "date": "2026-12-11T05:30:55.968Z"
+    "commit": "9b3c365+dirty",
+    "date": "2026-12-11T05:44:50.710Z"
   },
   "counts": {
-    "PASS": 75,
+    "PASS": 77,
     "UNVERIFIED": 7
   },
   "results": [
@@ -645,6 +645,22 @@
       "status": "PASS",
       "expected": "none→recover→active→recover→none",
       "observed": "none→recover→active→recover→none"
+    },
+    {
+      "gate": "M07",
+      "id": "M07-swim",
+      "name": "Deep pool: float, dive (Ctrl), swim down (camera pitch), rise (Space), surface, climb out at the edge",
+      "status": "PASS",
+      "expected": "float within 6 cm, dives below 0.5 m, surfaces, ends standing out of the water",
+      "observed": "float err 0.000; deepest sole 0.014; surfaced true; out at (-3.67, 2.61, 19.00); states swim,underwater,mantle,ground; penetrating 0"
+    },
+    {
+      "gate": "M07",
+      "id": "M07-dive",
+      "name": "Run off the 4.5 m diving board: enters fast, goes under, comes back up",
+      "status": "PASS",
+      "expected": "underwater after entry, then surface swim",
+      "observed": "entry speed 10.767 m/s; underwater true; surfaced true; end y 1.020"
     },
     {
       "gate": "M05",

@@ -3,13 +3,13 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { execSync } from 'node:child_process';
 import os from 'node:os';
-import { CAMERA, CAPSULE, DT, MOTOR, SPEED } from '../src/config/movement';
+import { ASSUMPTIONS, CAMERA, CAPSULE, DT, MOTOR, SPEED } from '../src/config/movement';
 import { neutralIntent, type Intent } from '../src/input/intent';
 import type { MotorTelemetry } from '../src/motor/motor';
 import { CameraRig } from '../src/camera/cameraRig';
 import { queryLedge } from '../src/traversal/ledgeQuery';
 import { STATIC_GROUPS } from '../src/simulation/world';
-import { ANGLED, CLIMB_X, LIPS, RAMP_RISE, RAMP_X0, STEPS, TUNNEL, type Vec3 } from '../src/simulation/course';
+import { ANGLED, CLIMB_X, LIPS, POOL, RAMP_RISE, RAMP_X0, STEPS, TUNNEL, type Vec3 } from '../src/simulation/course';
 import { initPhysics, QUERY_WORLD } from '../src/simulation/world';
 import { YardSim } from '../src/simulation/yardSim';
 import { ReplayDriver } from '../src/simulation/replayDriver';
@@ -638,6 +638,43 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     if (states[states.length - 1] !== st) states.push(st);
   }
   rec('M01', 'M01-parry', 'Left click: parry stance with an active window (enemies arrive with combat)', states.join('→') === 'none→recover→active→recover→none', 'none→recover→active→recover→none', states.join('→'));
+}
+{
+  // Swim: float at the surface, tap Ctrl to dive, look down + W to go deep, Space up, surface, swim east, climb out onto the landing.
+  const P = POOL;
+  const cx = (P.x0 + P.x1) / 2, cz = (P.z0 + P.z1) / 2;
+  const sim = new YardSim([cx, 1.0, cz], E);
+  const states = new Set<string>();
+  let floatErr = 9, minY = 9, pen = 0, surfacedAfterDive = false, dived = false;
+  let outAt: number[] | null = null;
+  for (let i = 0; i < 1500; i++) {
+    let sc: Partial<Intent> = {};
+    if (i < 80) sc = {};
+    else if (i < 90) sc = { crouch: true }; // tap Ctrl: dive
+    else if (i < 200) sc = { crouch: true, moveZ: 1, camPitch: 1.0 };
+    else if (i < 400) sc = { crouch: true, jump: true };
+    else sc = { crouch: true, moveZ: 1, gait: 'jog' };
+    const t = sim.tick(it(sc));
+    states.add(t.state);
+    if (i === 75) floatErr = Math.abs(t.sole[1] - (P.surface - ASSUMPTIONS.swimFloatDepth));
+    if (t.state === 'underwater') dived = true;
+    if (dived && t.state === 'swim') surfacedAfterDive = true;
+    minY = Math.min(minY, t.sole[1]);
+    if (sim.traversal.penetrating()) pen++;
+    if (t.state === 'ground' && t.sole[1] > 2.5 && !outAt) outAt = [...t.sole];
+  }
+  const end = outAt ?? sim.t.sole;
+  rec('M07', 'M07-swim', 'Deep pool: float, dive (Ctrl), swim down (camera pitch), rise (Space), surface, climb out at the edge', floatErr < 0.06 && minY < 0.5 && surfacedAfterDive && !!outAt && pen === 0, 'float within 6 cm, dives below 0.5 m, surfaces, ends standing out of the water', `float err ${f(floatErr)}; deepest sole ${f(minY)}; surfaced ${surfacedAfterDive}; out at (${end.map((x) => f(x, 2)).join(', ')}); states ${[...states].join(',')}; penetrating ${pen}`);
+  // Dive from the tower board: run off, enter the water fast → goes under, then comes up.
+  const d = new YardSim([cx, 4.62, P.z1 - 0.2], Math.PI);
+  let under = false, up = false, entrySpeed = 0;
+  for (let i = 0; i < 600; i++) {
+    const t = d.tick(it({ moveZ: i < 60 ? 1 : 0, gait: 'jog', camYaw: Math.PI }));
+    if (t.state === 'air') entrySpeed = Math.max(entrySpeed, -t.vel[1]);
+    if (t.state === 'underwater') under = true;
+    if (under && t.state === 'swim') up = true;
+  }
+  rec('M07', 'M07-dive', 'Run off the 4.5 m diving board: enters fast, goes under, comes back up', under && up, 'underwater after entry, then surface swim', `entry speed ${f(entrySpeed)} m/s; underwater ${under}; surfaced ${up}; end y ${f(d.t.sole[1])}`);
 }
 rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
 rec('M06', 'M06-rock', 'Rough rock hold chain with hand-contact clips', null, 'hold-contact clips', 'UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips');

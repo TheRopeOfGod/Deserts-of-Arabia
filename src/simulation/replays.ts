@@ -1,4 +1,4 @@
-import { ALLEY, CLIMB_X, CORNER_BLOCK, CRAWL_GAP, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
+import { ALLEY, CLIMB_X, CORNER_BLOCK, CRAWL_GAP, POOL, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
 import type { Replay } from './replay';
 
 const E = Math.PI / 2; // facing / camera yaw toward +X
@@ -373,6 +373,33 @@ REPLAYS.push({
       idle(0.8, { camYaw: 0 + deg(-25), camPitch: 0.1 }),
       { dur: 4.6, move: [-1, 0], gait: 'walk', note: 'A: along to the end wall — inside corner', camYaw: -deg(60) },
       idle(1.0),
+    ],
+  });
+}
+
+// Swimming & diving (owner request 2026-12-11)
+{
+  const W = -E; // facing −X
+  const cx = (POOL.x0 + POOL.x1) / 2, cz = (POOL.z0 + POOL.z1) / 2;
+  REPLAYS.push({
+    id: 'swim_showcase',
+    title: 'Sami: up the steps, into the pool, swim, dive, rise, climb out; tower dive',
+    start: { pos: [POOL.x1 + 6.4, 0, cz], yaw: W },
+    camYaw: W,
+    camPitch: 0.25,
+    segs: [
+      { dur: 6.6, move: [0, 1], gait: 'walk', note: 'up the steps and step off into the deep water' },
+      idle(2.2, { note: 'plunge, come up' }),
+      { dur: 1.0, move: [0, 1], gait: 'jog', note: 'swim' },
+      { dur: 0.3, crouch: true, note: 'tap Ctrl: dive' },
+      { dur: 1.5, move: [0, 1], crouch: true, camPitch: 1.0, note: 'look down + W: swim down' },
+      { dur: 2.0, crouch: true, jump: true, camPitch: 0.3, note: 'Space: rise to the surface' },
+      { dur: 1.2, crouch: true, camYaw: E, note: 'turn round' },
+      { dur: 6.0, move: [0, 1], gait: 'sprint', crouch: true, camYaw: E, note: 'swim to the edge and climb out' },
+      idle(1.0, { crouch: true, camYaw: E }),
+      { dur: 0.1, teleport: { pos: [cx, 4.62, POOL.z1 - 0.15], yaw: Math.PI }, camYaw: Math.PI + deg(50), camPitch: 0.15 },
+      { dur: 1.5, move: [0, 1], gait: 'walk', camYaw: Math.PI, note: 'off the diving board' },
+      idle(3.0, { camYaw: Math.PI + deg(50), note: 'dive in, come up' }),
     ],
   });
 }

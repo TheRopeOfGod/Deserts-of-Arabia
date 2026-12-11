@@ -89,6 +89,16 @@ export const ASSUMPTIONS = {
   dodgeEndSpeed: 2.2,
   dodgeS: 0.55,
   dodgeAfterJumpTicks: 18, // the first tap of a double-tap starts a jump; the second converts it within 0.3 s
+  // Swimming / diving (owner request 2026-12-11)
+  swimEnterDepth: 1.3, // water this deep over the soles: swim
+  swimExitDepth: 1.15, // shallower than this with the floor under him: walk out
+  swimFloatDepth: 1.38, // soles this far below the surface while floating (head and shoulders out)
+  swimSpeed: 1.3,
+  swimSprint: 2.1,
+  diveSpeed: 1.6,
+  diveSprint: 2.4,
+  breathS: 25, // seconds underwater before he is forced up
+  diveEntrySpeed: 4.5, // landing in deep water faster than this goes under (a dive)
   parryS: 0.45, // left click: parry stance (enemies arrive with combat, ticket later)
   parryActive: [0.04, 0.24] as [number, number], // seconds into the parry when a hit would be parried
   crouchPivotHeight: 0.95, // camera pivot while crouched (spec: "near 1.45" standing)

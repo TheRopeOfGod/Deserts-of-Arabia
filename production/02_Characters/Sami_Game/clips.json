@@ -1963,6 +1963,66 @@
    0.866
   ]
  },
+ "swim_f": {
+  "source": "CMU ual1_Swim_Fwd_Loop (cgspeed BVH), 0.00\u20131.33 s",
+  "frames": 41,
+  "duration": 1.3333,
+  "loop": true,
+  "note": "Quaternius UAL1 (CC0) swim stroke",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": 86.6,
+  "body_lean_source_deg": 80.5,
+  "body_lean_deg": null,
+  "lean_deg": 86.6,
+  "contacts": {
+   "plant_L": [],
+   "plant_R": []
+  },
+  "root_height_range": [
+   1.273,
+   1.288
+  ]
+ },
+ "swim_idle": {
+  "source": "CMU ual1_Swim_Idle_Loop (cgspeed BVH), 0.00\u20133.33 s",
+  "frames": 101,
+  "duration": 3.3333,
+  "loop": true,
+  "note": "Quaternius UAL1 (CC0) treading water",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": 11.2,
+  "body_lean_source_deg": 0.5,
+  "body_lean_deg": null,
+  "lean_deg": 11.2,
+  "contacts": {
+   "plant_L": [],
+   "plant_R": []
+  },
+  "root_height_range": [
+   0.949,
+   1.05
+  ]
+ },
  "crawl_idle": {
   "source": "CMU 111_03 (cgspeed BVH), 7.93\u20137.93 s",
   "frames": 21,

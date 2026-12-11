@@ -164,3 +164,15 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
 - **Fixtures:** corner block 3 × 3 × 3.4 m at (40, −6); alley of two 4 m walls 2.2 m apart with a closed east end at z 10.2–12.4.
 - **Tests:** M06-corner-out, M06-walljump. 75 pass · 0 fail · 7 unverified.
 - **Known:** in a 2.2 m alley the follow camera has little room and comes very close. Camera tuning for narrow lanes goes into the village phase.
+
+### Eighth round (2026-12-11): swimming and diving. Owner then accepted phase 1 ("im good now … continue to phase 2")
+- **Swim mode:**
+  - Starts when the water over the soles is ≥ 1.3 m. Surface swim floats the soles 1.38 m under the surface (head and shoulders out). Camera-relative, 1.3 m/s (Shift 2.1).
+  - Tap Ctrl to dive (duck-dive push). Underwater, W follows the camera pitch, Space rises, tap Ctrl again to surface. Speed 1.6 m/s (Shift 2.4).
+  - Breath lasts 25 s, then he is forced up. It shows in the HUD.
+  - Landing in deep water faster than 4.5 m/s plunges him under first.
+  - He walks out when it gets shallow with floor underfoot, or swims into an edge up to 0.9 m above the surface to climb out (mantle). Shift+W into a wall from the water grabs it.
+- **Fixture:** deep pool 8 × 10 m (raised basin, walls 2.6 m, water 2.4 m) with steps to a rim landing, plus a 4.5 m diving tower with a ladder and a board.
+- **Clips:** Quaternius Swim_Fwd_Loop / Swim_Idle_Loop (CC0). The body pitches with underwater velocity, and a fall from height into deep water turns head-first. Pitch pivots at the hips.
+- **Tests:** M07-swim, M07-dive. 77 pass · 0 fail · 7 unverified. Evidence: evidence/clips/sami_swim_dive.mp4.
+- **Status:** phase 1 (A0–A3) accepted by the owner on 2026-12-11.

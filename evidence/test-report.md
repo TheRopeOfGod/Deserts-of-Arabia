@@ -1,8 +1,8 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `973703d+dirty` · 2026-12-11T05:30:55.968Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `9b3c365+dirty` · 2026-12-11T05:44:50.710Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
 
-**75 pass · 0 fail · 7 unverified**
+**77 pass · 0 fail · 7 unverified**
 
 | Gate | ID | Test | Status | Expected | Observed | Replay |
 |---|---|---|---|---|---|---|
@@ -82,6 +82,8 @@ Commit `973703d+dirty` · 2026-12-11T05:30:55.968Z · Node v22.23.5 · Linux 6.1
 | M02 | M02-slide | Sprint + Ctrl slides under the 0.85 m gap; holding Ctrl ends prone; crawls out | PASS | slide seen, exits beyond x 8.3 prone, no penetration | slide from x 0.632; end x 15.814; prone true; penetrating 0 |  |
 | M01 | M01-dodge | Double-tap Space + D: dodge roll to the right, ends standing | PASS | roll ≥ 2 m, standing after | moved 2.901 m; crouched false; state ground |  |
 | M01 | M01-parry | Left click: parry stance with an active window (enemies arrive with combat) | PASS | none→recover→active→recover→none | none→recover→active→recover→none |  |
+| M07 | M07-swim | Deep pool: float, dive (Ctrl), swim down (camera pitch), rise (Space), surface, climb out at the edge | PASS | float within 6 cm, dives below 0.5 m, surfaces, ends standing out of the water | float err 0.000; deepest sole 0.014; surfaced true; out at (-3.67, 2.61, 19.00); states swim,underwater,mantle,ground; penetrating 0 |  |
+| M07 | M07-dive | Run off the 4.5 m diving board: enters fast, goes under, comes back up | PASS | underwater after entry, then surface swim | entry speed 10.767 m/s; underwater true; surfaced true; end y 1.020 |  |
 | M05 | M05-visual | Catch/hang/mantle with authored clips: hand bones planted, no root snap | UNVERIFIED | authored ledge_reach/hang/mantle clips + baked pelvis curves | UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3) |  |
 | M06 | M06-rock | Rough rock hold chain with hand-contact clips | UNVERIFIED | hold-contact clips | UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips |  |
 | M06 | M06-save | Save while hanging reloads at safe anchor | UNVERIFIED | save system (ticket E) | UNVERIFIED: persistence not in scope until ticket E |  |

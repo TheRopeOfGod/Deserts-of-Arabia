@@ -6,7 +6,7 @@ import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world'
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb';
+export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb' | 'swim' | 'underwater';
 
 export interface MotorTelemetry {
   tick: number;
@@ -25,6 +25,8 @@ export interface MotorTelemetry {
   sliding?: boolean;
   dodging?: boolean;
   parry?: 'active' | 'recover' | null;
+  breath?: number; // 0..1 while swimming
+  waterSurface?: number | null;
   standBlocked: boolean;
   wadeDepth: number;
   wading: boolean;
@@ -62,6 +64,12 @@ export class Motor {
   crouched = false;
   crawling = false;
   slideT = 0;
+  swimming = false;
+  private surfacing = false;
+  underwater = false;
+  breath = 1;
+  private prevSwimCrouch = false;
+  private underT = 0;
   dodgeT = 0;
   parryT = 0;
   private slideRun = 0;
@@ -127,6 +135,7 @@ export class Motor {
       const cap = MOTOR.turnCapRad * DT;
       this.yaw = wrap(this.yaw + Math.max(-cap, Math.min(cap, d)));
     }
+    this.swimming = this.underwater = false; // traversal (climbing out, ladders) owns the body
     const dx = next.x - this.sole.x,
       dy = next.y - this.sole.y,
       dz = next.z - this.sole.z;
@@ -155,6 +164,7 @@ export class Motor {
       crouched: this.crouched,
       crawling: this.crawling,
       sliding: this.slideT > 0,
+      waterSurface: this.waterSurface(),
       dodging: this.dodgeT > 0,
       parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
       standBlocked: false,
@@ -268,7 +278,168 @@ export class Motor {
     return d;
   }
 
+  /**
+   * One swimming tick. Surface: float with head and shoulders out, camera-relative paddling.
+   * Tap the stance key (Ctrl) to dive; underwater W follows the camera pitch, Space rises, breath runs down.
+   * Returns false when he walks out (shallow, floor underfoot) so the normal step runs instead.
+   */
+  private swimStep(it: Intent, surf: number | null): boolean {
+    const R = this.y.R;
+    const exitDepth = surf === null ? 0 : surf - this.sole.y;
+    if (surf === null || (!this.underwater && exitDepth < ASSUMPTIONS.swimExitDepth)) {
+      const g = this.probeGround();
+      if (surf === null || (g && g.dist < 0.25)) {
+        this.swimming = this.underwater = false;
+        this.breath = 1;
+        return false;
+      }
+    }
+    this.tick++;
+    this.prevSole = { ...this.sole };
+    this.prevYaw = this.yaw;
+    const jumpEdge = it.jump && !this.prevJumpHeld;
+    this.prevJumpHeld = it.jump;
+    const crouchEdge = it.crouch !== this.prevSwimCrouch;
+    this.prevSwimCrouch = it.crouch;
+    if (crouchEdge && !this.underwater) {
+      this.underwater = true; // tap Ctrl: dive
+      this.underT = 0;
+      this.vy = Math.min(this.vy, -1.4); // duck-dive push
+    } else if (crouchEdge && this.underwater) this.surfacing = true; // tap again: head for the surface
+    if (this.underwater) this.underT += DT;
+    const cy = it.camYaw,
+      fx = Math.sin(cy),
+      fz = Math.cos(cy),
+      rx = -fz,
+      rz = fx;
+    let mx = it.moveX,
+      mz = it.moveZ;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 1) (mx /= mag), (mz /= mag);
+    const inMag = Math.min(1, mag);
+    const fast = it.gait === 'sprint';
+    const sp = this.underwater ? (fast ? ASSUMPTIONS.diveSprint : ASSUMPTIONS.diveSpeed) : fast ? ASSUMPTIONS.swimSprint : ASSUMPTIONS.swimSpeed;
+    let dx = fx * mz + rx * mx,
+      dz = fz * mz + rz * mx;
+    const dl = Math.hypot(dx, dz);
+    if (dl > 1e-6) (dx /= dl), (dz /= dl);
+    let tvx = dx * sp * inMag,
+      tvz = dz * sp * inMag,
+      tvy = 0;
+    const floatY = surf! - ASSUMPTIONS.swimFloatDepth;
+    if (this.underwater) {
+      // forward follows where the camera looks: look down to swim down
+      const pitch = Math.max(-1.1, Math.min(1.1, (it.camPitch - 0.2) * 1.6));
+      if (mz > 0.1) {
+        tvy -= Math.sin(pitch) * sp * mz;
+        const c = Math.cos(pitch);
+        tvx = dx * sp * inMag * (mz > 0.1 ? c : 1);
+        tvz = dz * sp * inMag * (mz > 0.1 ? c : 1);
+      }
+      if (it.jump || this.surfacing) tvy += 1.5;
+      else if (inMag < 1e-3) tvy += 0.55; // floats up when still
+      this.breath = Math.max(0, this.breath - DT / ASSUMPTIONS.breathS);
+      if (this.breath <= 0) tvy = 1.8; // out of air: forced up
+      if (this.underT > 0.4 && this.sole.y >= floatY - 0.02 && this.vy > 0.05) {
+        this.underwater = false;
+        this.surfacing = false;
+      }
+    } else {
+      tvy = Math.max(-1.5, Math.min(1.5, (floatY - this.sole.y) * 5));
+      this.breath = Math.min(1, this.breath + DT / 3);
+      void jumpEdge;
+    }
+    // water drag: approach the target velocity smoothly
+    const kh = Math.min(1, 4 * DT),
+      kv = Math.min(1, 3 * DT);
+    this.vx += (tvx - this.vx) * kh;
+    this.vz += (tvz - this.vz) * kh;
+    this.vy += (tvy - this.vy) * (this.underwater ? kv : Math.min(1, 6 * DT));
+    if (inMag > 1e-3) {
+      const target = Math.atan2(dx, dz);
+      const d = wrap(target - this.yaw);
+      const cap = MOTOR.turnCapRad * 0.6 * DT;
+      this.yaw = wrap(this.yaw + Math.max(-cap, Math.min(cap, d)));
+    }
+    const desired = { x: this.vx * DT, y: this.vy * DT, z: this.vz * DT };
+    this.ctrl.disableSnapToGround();
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    const mv = this.ctrl.computedMovement();
+    const collisions: string[] = [];
+    for (let i = 0; i < this.ctrl.numComputedCollisions(); i++) {
+      const c = this.ctrl.computedCollision(i);
+      const o = c?.collider ? this.y.owners.get(c.collider.handle) : undefined;
+      if (o && !collisions.includes(o)) collisions.push(o);
+    }
+    this.sole.x += mv.x;
+    this.sole.y += mv.y;
+    this.sole.z += mv.z;
+    this.body.setNextKinematicTranslation(this.sole);
+    if (Math.abs(mv.y - desired.y) > 1e-4) this.vy = mv.y / DT;
+    const prev = this.t!;
+    this.t = {
+      ...prev,
+      tick: this.tick,
+      sole: [this.sole.x, this.sole.y, this.sole.z],
+      yaw: this.yaw,
+      vel: [this.vx, this.vy, this.vz],
+      actualSpeed: Math.hypot(mv.x, mv.z) / DT,
+      commandedSpeed: Math.hypot(tvx, tvz),
+      state: this.underwater ? 'underwater' : 'swim',
+      grounded: false,
+      groundAngleDeg: null,
+      groundNormal: null,
+      groundOwner: null,
+      crouched: false,
+      crawling: false,
+      sliding: false,
+      dodging: false,
+      parry: null,
+      standBlocked: false,
+      wadeDepth: surf! - this.sole.y,
+      wading: true,
+      jumpedThisTick: false,
+      landedThisTick: false,
+      landingSpeed: 0,
+      ceilingHit: false,
+      collisions,
+      action: null,
+      actionT: 0,
+      anchorId: null,
+      hands: null,
+      wallNormal: null,
+      breath: this.breath,
+      waterSurface: surf,
+    };
+    this.stable = this.grounded = false;
+    return true;
+  }
+
+  /** Surface height of the water volume containing the body column, or null. */
+  waterSurface(p = this.sole): number | null {
+    let s: number | null = null;
+    for (const w of this.y.water) {
+      if (p.x >= w.min[0] && p.x <= w.max[0] && p.z >= w.min[2] && p.z <= w.max[2] && p.y < w.max[1] + 0.05 && p.y > w.min[1] - 2.0) s = Math.max(s ?? -1e9, w.max[1]);
+    }
+    return s;
+  }
+
   step(it: Intent) {
+    // ── swimming takes over in deep water ──
+    const surf = this.waterSurface();
+    if (!this.swimming && surf !== null && surf - this.sole.y >= ASSUMPTIONS.swimEnterDepth) {
+      this.swimming = true;
+      this.underwater = this.vy < -ASSUMPTIONS.diveEntrySpeed; // fell or dived in fast: goes under first
+      this.underT = 0;
+      this.surfacing = false;
+      this.vy *= 0.3;
+      this.slideT = this.dodgeT = 0;
+      if (this.crouched) this.setCrouch(false);
+      this.prevSwimCrouch = it.crouch;
+    }
+    if (this.swimming) {
+      if (this.swimStep(it, surf)) return this.t!;
+    }
     this.tick++;
     this.prevSole = { ...this.sole };
     this.prevYaw = this.yaw;
@@ -564,6 +735,7 @@ export class Motor {
       crouched: this.crouched,
       crawling: this.crawling,
       sliding: this.slideT > 0,
+      waterSurface: this.waterSurface(),
       dodging: this.dodgeT > 0,
       parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
       standBlocked,

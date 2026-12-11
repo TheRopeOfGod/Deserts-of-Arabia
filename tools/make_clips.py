@@ -89,6 +89,13 @@ clip('vault', src='40_07', t0=17.6, t1=18.8, heading='travel', ground='start', r
 clip('drop', src='81_12', t0=1.2, t1=2.4, heading='facing', ground='end', root_curve=True, note='CMU "jump backwards off ledge"')
 clip('roll', src='ual1_Roll', heading='travel', ground='min', root_curve=True, note='Quaternius UAL1 (CC0) Roll — fast hard landings')
 clip('crawl_f', src='111_03', t0=7.933, t1=9.533, loop=True, heading='travel', ground='min', note='CMU hands-and-knees crawl')
+clip('prone', src='137_28', t0=30.0, t1=32.0, hold=30.0, loop=True, heading='facing', ground='allmin', pitch=88, head_lift=55, thick=0.1, note='lying flat on the stomach: base pose for the procedural army crawl (elbows/knees placed in code)')
+clip('slide_start', src='ual2_Slide_Start', heading='travel', ground='min', note='Quaternius UAL2 (CC0)')
+clip('slide_loop', src='ual2_Slide_Loop', loop=True, heading='travel', ground='min', note='Quaternius UAL2 (CC0)')
+clip('slide_exit', src='ual2_Slide_Exit', heading='travel', ground='min', note='Quaternius UAL2 (CC0)')
+clip('parry', src='ual2_Sword_Block', heading='facing', ground='min', note='Quaternius UAL2 (CC0) Sword_Block as an unarmed parry stance (combat ticket will replace)')
+clip('swim_f', src='ual1_Swim_Fwd_Loop', loop=True, heading='facing', ground='hip', hip=1.28, note='Quaternius UAL1 (CC0) swim stroke')
+clip('swim_idle', src='ual1_Swim_Idle_Loop', loop=True, heading='facing', ground='hip', hip=1.0, note='Quaternius UAL1 (CC0) treading water')
 clip('crawl_idle', src='111_03', t0=7.933, t1=8.6, hold=7.933, loop=True, heading='facing', ground='min', note='CMU crawl, held frame + breathing')
 
 BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natural stance ≈ 0–3°
@@ -178,6 +185,12 @@ def build(name, spec):
         LAT += x.normalized()
     LAT.z = 0; LAT.normalize()
     FWD = LAT.cross(Vector((0, 0, 1)))
+    if spec.get('pitch'):
+        # lay the whole body down (prone base): pitch about the hips, forward = +angle
+        Rp = Quaternion((1, 0, 0), math.radians(spec['pitch']))
+        for i in range(len(P)):
+            R[i] = Rp @ R[i]
+            tr[i] = {k: P[i] + Rp @ (v - P[i]) for k, v in tr[i].items()}
     body = []
     for i in range(len(P)):
         mid = (tr[i]['foot.L'] + tr[i]['foot.R']) * 0.5
@@ -243,6 +256,21 @@ def build(name, spec):
             tr[i] = {k: Vector((v.x, v.y, v.z - g)) for k, v in tr[i].items()}
         if spec.get('root_curve'):
             pass
+    if gmode == 'hip':
+        # water: put the hips a set height above the capsule soles (the motor floats the soles under the surface)
+        dz = sum(p.z for p in P) / len(P) - spec['hip']
+        for i in range(len(P)):
+            P[i].z -= dz
+            tr[i] = {k: Vector((v.x, v.y, v.z - dz)) for k, v in tr[i].items()}
+    if gmode == 'allmin':
+        lo = min(min(v.z for v in t.values()) for t in tr) - spec.get('thick', 0.09)
+        for i in range(len(P)):
+            P[i].z -= lo
+            tr[i] = {k: Vector((v.x, v.y, v.z - lo)) for k, v in tr[i].items()}
+    if spec.get('head_lift'):
+        # look forward along the ground while lying prone
+        for i in range(len(locs) if 'locs' in dir() else 0):
+            pass
     if spec.get('z_const'):
         z = STAND_HIP  # airborne: the motor owns height; keep hips at standing height above the capsule soles
         for i in range(len(P)):
@@ -278,6 +306,11 @@ def build(name, spec):
         meta['lean_deg'] = POSTURE[spec.get('posture_key', name)]
     else:
         meta['lean_deg'] = round(mean_lean, 1)
+    if spec.get('head_lift'):
+        for i in range(len(locs)):
+            for bn, ang in (('neck01', spec['head_lift'] * 0.5), ('head', spec['head_lift'] * 0.5)):
+                if bn in locs[i]:
+                    locs[i][bn] = tuple(Quaternion(locs[i][bn]) @ Quaternion((1, 0, 0), math.radians(-ang)))
     if spec.get('hold') is not None:
         n_ = len(locs)
         for i in range(n_):

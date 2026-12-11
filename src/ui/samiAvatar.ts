@@ -29,6 +29,7 @@ export class SamiAvatar {
   climb?: ClimbRig;
   prone?: ProneRig;
   private wasSliding = false;
+  private pitch = 0;
   private probe: SurfaceProbe | null = null;
   private prevPos = new THREE.Vector3();
   private vel = new THREE.Vector3();
@@ -129,6 +130,21 @@ export class SamiAvatar {
     if (t.dodging && this.overlay?.name !== 'roll') this.oneShot('roll', 0.55);
     if (t.parry && this.overlay?.name !== 'parry' && !this.overlay) this.oneShot('parry', 0.45);
     const proneOn = !!t.crawling && !t.sliding && t.state === 'ground';
+    // body pitch: swimming down/up underwater follows the velocity; a fall into deep water turns head-first (dive)
+    this.group.rotation.order = 'YXZ';
+    let pitch = 0;
+    const h = Math.hypot(t.vel[0], t.vel[2]);
+    if (t.state === 'underwater') pitch = Math.atan2(-t.vel[1], Math.max(0.4, h)) * 0.9;
+    else if (t.state === 'air' && t.waterSurface != null && t.sole[1] > t.waterSurface + 0.3 && t.vel[1] < -2) pitch = Math.min(1.45, (-t.vel[1] - 2) * 0.35);
+    this.pitch += (pitch - this.pitch) * Math.min(1, dt * 6);
+    this.group.rotation.x = this.pitch;
+    if (Math.abs(this.pitch) > 1e-3) {
+      // turn about the hips (1.1 m up), not the soles
+      const hp = 1.1, yw = this.group.rotation.y;
+      this.group.position.y += hp * (1 - Math.cos(this.pitch));
+      this.group.position.x -= Math.sin(yw) * hp * Math.sin(this.pitch);
+      this.group.position.z -= Math.cos(yw) * hp * Math.sin(this.pitch);
+    }
     if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach' || (t.state === 'air' && (this.overlay.name === 'jump_takeoff' || this.overlay.name === 'roll')))) {
       this.mixer.update(dt);
       this.climb?.apply(dt, false, this.group.position, t.wallNormal, this.vel);
@@ -183,6 +199,13 @@ export class SamiAvatar {
       case 'hang':
         this.play('hang', 1, 0.15);
         break;
+      case 'swim':
+      case 'underwater': {
+        const v = Math.hypot(t.vel[0], t.vel[1] * (t.state === 'underwater' ? 1 : 0), t.vel[2]);
+        if (v < 0.25) this.play('swim_idle', 1, 0.3);
+        else this.play('swim_f', clamp(v / 1.3, 0.6, 2.0), 0.25);
+        break;
+      }
       case 'wallclimb':
         // body from the hang capture; hands and feet are placed on the real surface by the climb rig
         this.play('hang', 1, 0.2);
