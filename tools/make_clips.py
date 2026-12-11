@@ -96,6 +96,8 @@ clip('slide_exit', src='ual2_Slide_Exit', heading='travel', ground='min', note='
 clip('parry', src='ual2_Sword_Block', heading='facing', ground='min', note='Quaternius UAL2 (CC0) Sword_Block as an unarmed parry stance (combat ticket will replace)')
 clip('swim_f', src='ual1_Swim_Fwd_Loop', loop=True, heading='facing', ground='hip', hip=1.28, note='Quaternius UAL1 (CC0) swim stroke')
 clip('swim_idle', src='ual1_Swim_Idle_Loop', loop=True, heading='facing', ground='hip', hip=1.0, note='Quaternius UAL1 (CC0) treading water')
+clip('boat_kneel', src='ual1_Fixing_Kneeling', t0=1.6, t1=2.6, hold=2.0, loop=True, heading='facing', ground='min', note='Quaternius UAL1 (CC0) Fixing_Kneeling, held: kneeling in a mashoof (arms placed on the paddle in code)')
+clip('boat_sit', src='ual1_Sitting_Idle_Loop', loop=True, heading='facing', ground='min', note='Quaternius UAL1 (CC0) Sitting_Idle_Loop: seated in the quffa')
 clip('crawl_idle', src='111_03', t0=7.933, t1=8.6, hold=7.933, loop=True, heading='facing', ground='min', note='CMU crawl, held frame + breathing')
 
 BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natural stance ≈ 0–3°

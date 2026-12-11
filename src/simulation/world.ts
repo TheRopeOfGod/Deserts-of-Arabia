@@ -1,6 +1,6 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import { DT } from '../config/movement';
-import { doors, fixtures, type DoorDef, type Fixture } from './course';
+import { boats as boatDefs, doors, fixtures, type DoorDef, type Fixture } from './course';
 
 // Collision groups: 16-bit membership << 16 | filter.
 export const G = { STATIC: 0x0001, PLAYER: 0x0002, SENSOR: 0x0004, DOOR: 0x0008 };
@@ -32,6 +32,8 @@ export interface YardWorld {
   owners: Map<number, string>;
   water: { id: string; collider: RAPIER.Collider; min: [number, number, number]; max: [number, number, number] }[];
   doors: DoorRuntime[];
+  /** live boat positions (moored where last left) */
+  boats: { def: import('./course').BoatDef; x: number; z: number; yaw: number }[];
 }
 
 const quatY = (a: number) => ({ x: 0, y: Math.sin(a / 2), z: 0, w: Math.cos(a / 2) });
@@ -84,7 +86,7 @@ export function buildYard(): YardWorld {
   });
 
   world.step();
-  return { R: RAPIER, world, owners, water, doors: doorRts };
+  return { R: RAPIER, world, owners, water, doors: doorRts, boats: boatDefs.map((b) => ({ def: b, x: b.pos[0], z: b.pos[1], yaw: b.yaw })) };
 }
 
 const DOOR_RATE = (120 * Math.PI) / 180; // rad/s

@@ -7,7 +7,7 @@
 // Loaded with ?map=reedbank (browser) or DOA_MAP=reedbank (tests). Importing this module replaces the
 // movement yard's fixture lists in place, so world, scene and traversal pick the village up unchanged.
 import plan from '../../production/11_World_Design/Reedbank.json';
-import { box, doors, fixtures, labels, ladders, ledges, rockChains, SPAWN, type Vec3 } from './course';
+import { boats, box, doors, fixtures, labels, ladders, ledges, rockChains, SPAWN, type Vec3 } from './course';
 
 type Building = (typeof plan.buildings)[number];
 
@@ -124,8 +124,12 @@ export function buildReedbank() {
     const e = Math.max(riverEdgeZ(x), riverEdgeZ(x + 2));
     box(`land_${x}`, [x + 1, -0.5, (e + 80) / 2], [1, 0.5, (80 - e) / 2], 'ground', GROUND);
   }
-  box('river_bed', [50, RIVER.bed - 0.5, -6], [52, 0.5, 24], 'ground', BED);
-  fixtures.push({ kind: 'water', id: 'river', center: [50, (RIVER.surface + RIVER.bed) / 2, -6], half: [52, (RIVER.surface - RIVER.bed) / 2, 24] });
+  // the river runs on beyond the village both ways (boats): south-bank land and a far bank to keep boats in it
+  box('land_west', [-50, -0.5, (12 + 120) / 2], [50, 0.5, (120 - 12) / 2], 'ground', GROUND);
+  box('land_east', [150, -0.5, (8 + 120) / 2], [50, 0.5, (120 - 8) / 2], 'ground', GROUND);
+  box('land_far_bank', [50, -0.5, -55], [150, 0.5, 28], 'ground', GROUND);
+  box('river_bed', [50, RIVER.bed - 0.5, -6], [150, 0.5, 24], 'ground', BED);
+  fixtures.push({ kind: 'water', id: 'river', center: [50, (RIVER.surface + RIVER.bed) / 2, -6], half: [150, (RIVER.surface - RIVER.bed) / 2, 24] });
   // wading shelf at the ferry landing: a gentle slope from the bank into the river
   {
     const x0 = 78,
@@ -264,11 +268,24 @@ export function buildReedbank() {
   box('fence_e', [99.6, 0.55, 46], [0.08, 0.55, 34], 'wall', FENCE);
   for (const [id, c, h] of [
     ['boundary_s', [50, 4, 81], [52, 4, 0.5]],
-    ['boundary_w', [-1, 4, 30], [0.5, 4, 52]],
-    ['boundary_e', [101, 4, 30], [0.5, 4, 52]],
-    ['boundary_n', [50, 4, -31], [52, 4, 0.5]],
+    ['boundary_w', [-1, 4, 46], [0.5, 4, 35]], // land only: the river stays open
+    ['boundary_e', [101, 4, 46], [0.5, 4, 35]],
+    ['boundary_river_w', [-100, 4, 40], [0.5, 4, 80]],
+    ['boundary_river_e', [200, 4, 40], [0.5, 4, 80]],
+    ['boundary_far_s', [50, 4, 119], [150, 4, 0.5]],
+    ['boundary_far_bank', [50, 4, -32], [150, 4, 0.5]],
   ] as [string, Vec3, Vec3][])
     box(id, c, h, 'boundary');
+
+  // boats: mashoof (bitumen-coated reed-and-plank canoe, the everyday craft of the Tigris–Euphrates marshes)
+  // and a quffa (round coracle of woven reed sealed with bitumen, used on these rivers since antiquity)
+  boats.length = 0;
+  const moor = (id: string, kind: 'mashoof' | 'quffa', owner: string, x: number, off: number, yaw: number) =>
+    boats.push({ id, kind, owner, pos: [x, riverEdgeZ(x) - off], yaw });
+  moor('mashoof_fadil', 'mashoof', 'Fadil the reed cutter', 30, 1.6, Math.PI / 2 + 0.08);
+  moor('mashoof_umm_salim', 'mashoof', 'Umm Salim', 58, 1.5, -Math.PI / 2 - 0.1);
+  moor('mashoof_ferry', 'mashoof', 'the ferryman', 74, 1.7, Math.PI / 2 - 0.15);
+  moor('quffa_bread', 'quffa', 'the baker', 14, 1.6, 0);
 
   // first spawn near (16,72), facing the stable
   SPAWN.pos = [16, 0, 72];

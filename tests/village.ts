@@ -118,6 +118,69 @@ for (const b of VILLAGE.buildings) {
   }
   rec(`V01-${b.id}`, reached && out && pen === 0, `door ${sim.yard.doors.find((d) => d.def.id === `door_${b.id}`)?.yaw.toFixed(2)} rad; in ${reached}; out ${out}; penetrating ${pen}`);
 }
+// ── boats: board (theft), row, stay in water, step ashore ──
+{
+  const { riverEdgeZ } = await import('../src/simulation/reedbank');
+  const e = riverEdgeZ(30);
+  const sim = new YardSim([30, 0, e + 0.6], Math.PI);
+  for (let i = 0; i < 10; i++) sim.tick(neutralIntent(Math.PI, 0.25));
+  const itE = neutralIntent(Math.PI, 0.25);
+  itE.interact = true;
+  sim.tick(itE);
+  sim.tick(neutralIntent(Math.PI, 0.25));
+  const boarded = sim.t.state === 'boat';
+  const x0 = sim.motor.sole.x;
+  let maxSpeed = 0, minDepthOK = true, landed = false;
+  for (let i = 0; i < 600; i++) {
+    const it = neutralIntent(0, 0.25);
+    it.moveZ = 1;
+    it.gait = i < 300 ? 'jog' : 'sprint';
+    const t = sim.tick(it);
+    maxSpeed = Math.max(maxSpeed, t.actualSpeed);
+    if (t.sole[1] > -0.2) minDepthOK = false;
+  }
+  const rowed = sim.motor.sole.x - x0;
+  // steer into the south bank for a while: must stay afloat
+  for (let i = 0; i < 400; i++) {
+    const it = neutralIntent(0, 0.25);
+    it.moveZ = 1;
+    it.moveX = i < 120 ? 1 : 0; // turn right (south, toward the bank) then drive into it
+    const t = sim.tick(it);
+    if (t.state !== 'boat' || t.sole[1] > -0.2) minDepthOK = false;
+  }
+  const atBankZ = sim.motor.sole.z;
+  const edgeHere = riverEdgeZ(Math.min(100, Math.max(0, sim.motor.sole.x)));
+  const itE2 = neutralIntent(0, 0.25);
+  itE2.interact = true;
+  sim.tick(itE2);
+  for (let i = 0; i < 30; i++) sim.tick(neutralIntent(0, 0.25));
+  landed = sim.t.state === 'ground';
+  rec('BOAT-row', boarded && sim.thefts.length === 1 && rowed > 20 && maxSpeed > 5.5 && minDepthOK && landed,
+    `boarded ${boarded}; theft ${sim.thefts.map((t) => t.boat + ' from ' + t.owner).join(',')}; rowed ${rowed.toFixed(1)} m east; top speed ${maxSpeed.toFixed(2)} m/s; afloat ${minDepthOK}; stopped at bank z ${atBankZ.toFixed(2)} (edge ${edgeHere.toFixed(2)}); ashore ${landed} at (${sim.t.sole.map((v) => v.toFixed(2)).join(', ')})`);
+}
+// ── paddle never cuts the hull: every point of shaft + blade below the gunwale lies outside the hull wall ──
+{
+  const { paddlePose, PADDLE_HULL } = await import('../src/ui/boats');
+  let worst = Infinity, where = '', n = 0;
+  for (const kind of ['mashoof', 'quffa'] as const)
+    for (const back of [false, true])
+      for (const rest of [false, true])
+        for (let sn = -1; sn <= 1.0001; sn += 0.05)
+          for (let ph = 0; ph < 1; ph += 0.01) {
+            const { top, blade } = paddlePose(kind, ph, Math.abs(sn) > 0.999 ? Math.sign(sn) : sn, rest, back);
+            const H = PADDLE_HULL[kind];
+            const dir = blade.clone().sub(top).normalize();
+            const len = top.distanceTo(blade) + 0.21; // blade half-length past its centre
+            for (let t = 0; t <= len; t += 0.02) {
+              const p = top.clone().addScaledVector(dir, t);
+              n++;
+              if (p.y >= H.rim) continue; // above the gunwale: free
+              const clear = Math.abs(p.x) - H.wall; // must be ≥ 0 (outside the wall)
+              if (clear < worst) (worst = clear), (where = `${kind} phase ${ph.toFixed(2)} side ${sn.toFixed(2)} rest ${rest} back ${back} at (${p.x.toFixed(2)}, ${p.y.toFixed(2)}, ${p.z.toFixed(2)})`);
+            }
+          }
+  rec('BOAT-paddle', worst >= -0.005, `${n} shaft samples; closest approach to the inside of the hull below the gunwale ${worst === Infinity ? 'none' : (worst * 100).toFixed(1) + ' cm outside'}${where ? ' — ' + where : ''}`);
+}
 void WALL;
 const fails = results.filter((r) => !r.ok).length;
 console.log(JSON.stringify({ PASS: results.length - fails, FAIL: fails }));

@@ -1,12 +1,13 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { ASSUMPTIONS, CAPSULE, DT, MOTOR, SPEED } from '../config/movement';
+import { ASSUMPTIONS, BOAT, CAPSULE, DT, MOTOR, SPEED } from '../config/movement';
+const THREE_DEG = Math.PI / 180;
 import type { Intent } from '../input/intent';
 import type { Vec3 } from '../simulation/course';
 import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world';
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb' | 'swim' | 'underwater';
+export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb' | 'swim' | 'underwater' | 'boat';
 
 export interface MotorTelemetry {
   tick: number;
@@ -26,6 +27,7 @@ export interface MotorTelemetry {
   dodging?: boolean;
   parry?: 'active' | 'recover' | null;
   breath?: number; // 0..1 while swimming
+  boat?: string | null; // id of the boat being rowed
   waterSurface?: number | null;
   standBlocked: boolean;
   wadeDepth: number;
@@ -65,6 +67,9 @@ export class Motor {
   crawling = false;
   slideT = 0;
   swimming = false;
+  /** the boat being rowed (live record in yard.boats; its position follows the body) */
+  boat: { def: { id: string; kind: 'mashoof' | 'quffa'; owner: string }; x: number; z: number; yaw: number } | null = null;
+  boatSpeed = 0;
   private surfacing = false;
   underwater = false;
   breath = 1;
@@ -424,7 +429,125 @@ export class Motor {
     return s;
   }
 
+  /** Board a boat: the body becomes the boat's hull collider (a ball at the waterline). */
+  enterBoat(b: NonNullable<Motor['boat']>, surface: number) {
+    const R = this.y.R;
+    this.boat = b;
+    this.boatSpeed = 0;
+    this.swimming = this.underwater = false;
+    this.crouched = this.crawling = false;
+    this.slideT = this.dodgeT = 0;
+    this.collider.setShape(new R.Ball(BOAT.hullRadius));
+    this.collider.setTranslationWrtParent({ x: 0, y: 0.05, z: 0 });
+    this.sole = { x: b.x, y: surface, z: b.z };
+    this.yaw = b.yaw;
+    this.vx = this.vy = this.vz = 0;
+    this.body.setNextKinematicTranslation(this.sole);
+    this.body.setTranslation(this.sole, true);
+  }
+  /** Step out of the boat at a landing point (the boat stays moored where it is). */
+  exitBoat(at: { x: number; y: number; z: number }) {
+    this.boat = null;
+    this.boatSpeed = 0;
+    this.setCrouch(false);
+    // step out a hair above the footing and already settling, so the controller lands cleanly
+    this.sole = { ...at, y: at.y + 0.04 };
+    this.vx = this.vz = 0;
+    this.vy = -1;
+    this.stable = this.grounded = false;
+    this.body.setNextKinematicTranslation(this.sole);
+    this.body.setTranslation(this.sole, true);
+  }
+  /** Would the standing capsule fit with its soles at p? */
+  canStandAt(p: { x: number; y: number; z: number }): boolean {
+    let blocked = false;
+    const R = this.y.R;
+    this.y.world.intersectionsWithShape({ x: p.x, y: p.y + CAPSULE.centerAboveSole, z: p.z }, { x: 0, y: 0, z: 0, w: 1 }, new R.Capsule(CAPSULE.halfSegment, CAPSULE.radius - 0.002), () => ((blocked = true), false), R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.collider);
+    return !blocked;
+  }
+
+  /** Rowing: W/S stroke forward/back, A/D turn (boat-relative), Shift hard strokes. Never leaves deep water. */
+  private boatStep(it: Intent): MotorTelemetry {
+    const R = this.y.R;
+    const b = this.boat!;
+    this.tick++;
+    this.prevSole = { ...this.sole };
+    this.prevYaw = this.yaw;
+    const surf = this.waterSurface({ ...this.sole, y: this.sole.y - 0.1 }) ?? this.sole.y;
+    const q = b.def.kind === 'quffa';
+    const fast = it.gait === 'sprint';
+    const vmax = q ? (fast ? BOAT.quffaSprint : BOAT.quffaSpeed) : fast ? BOAT.sprint : BOAT.speed;
+    const thrust = Math.max(-1, Math.min(1, it.moveZ));
+    const target = thrust >= 0 ? thrust * vmax : thrust * vmax * 0.35;
+    const up = (fast ? BOAT.accelSprint : BOAT.accel) * DT;
+    if (Math.abs(thrust) > 0.05) this.boatSpeed += Math.max(-BOAT.brake * DT, Math.min(up, target - this.boatSpeed));
+    else this.boatSpeed *= 1 - BOAT.drag * DT; // glides on
+    const turnDeg = q ? BOAT.quffaTurn : BOAT.turnMin + BOAT.turnPerSpeed * Math.min(1, Math.abs(this.boatSpeed) / 3);
+    this.yaw = wrap(this.yaw - it.moveX * THREE_DEG * turnDeg * DT + (q ? Math.sin(this.tick * 0.02) * 0.002 * Math.abs(this.boatSpeed) : 0));
+    const fx = Math.sin(this.yaw),
+      fz = Math.cos(this.yaw);
+    const desired = { x: fx * this.boatSpeed * DT, y: surf - this.sole.y, z: fz * this.boatSpeed * DT };
+    this.ctrl.disableSnapToGround();
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    const mv = this.ctrl.computedMovement();
+    // keep to water deep enough to float: the bed under the new spot must be well below the surface
+    const nx = this.sole.x + mv.x,
+      nz = this.sole.z + mv.z;
+    const hit = this.y.world.castRay(new R.Ray({ x: nx, y: surf + 0.4, z: nz }, { x: 0, y: -1, z: 0 }), 3.0, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.collider);
+    const bed = hit ? surf + 0.4 - hit.timeOfImpact : -99;
+    const collisions: string[] = [];
+    for (let i = 0; i < this.ctrl.numComputedCollisions(); i++) {
+      const c = this.ctrl.computedCollision(i);
+      const o = c?.collider ? this.y.owners.get(c.collider.handle) : undefined;
+      if (o && !collisions.includes(o)) collisions.push(o);
+    }
+    const dh = Math.hypot(desired.x, desired.z);
+    if (bed > surf - BOAT.minDepth) {
+      mv.x = mv.z = 0; // would run aground
+      this.boatSpeed *= -0.15;
+      collisions.push('shallows');
+    } else if (dh > 1e-5 && Math.hypot(mv.x, mv.z) < dh * 0.6) this.boatSpeed *= 0.6; // bumped a bank
+    this.sole.x += mv.x;
+    this.sole.z += mv.z;
+    this.sole.y = surf;
+    this.body.setNextKinematicTranslation(this.sole);
+    b.x = this.sole.x;
+    b.z = this.sole.z;
+    b.yaw = this.yaw;
+    this.vx = fx * this.boatSpeed;
+    this.vz = fz * this.boatSpeed;
+    this.vy = 0;
+    const prev = this.t!;
+    this.t = {
+      ...prev,
+      tick: this.tick,
+      sole: [this.sole.x, this.sole.y, this.sole.z],
+      yaw: this.yaw,
+      vel: [this.vx, 0, this.vz],
+      actualSpeed: Math.hypot(mv.x, mv.z) / DT,
+      commandedSpeed: Math.abs(target),
+      state: 'boat',
+      grounded: false,
+      crouched: false,
+      crawling: false,
+      sliding: false,
+      dodging: false,
+      parry: null,
+      jumpedThisTick: false,
+      landedThisTick: false,
+      collisions,
+      action: null,
+      actionT: 0,
+      hands: null,
+      wallNormal: null,
+      waterSurface: surf,
+      boat: b.def.id,
+    };
+    return this.t;
+  }
+
   step(it: Intent) {
+    if (this.boat) return this.boatStep(it);
     // ── swimming takes over in deep water ──
     const surf = this.waterSurface();
     if (!this.swimming && surf !== null && surf - this.sole.y >= ASSUMPTIONS.swimEnterDepth) {

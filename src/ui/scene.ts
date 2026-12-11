@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js';
 import plasterUrl from '../../production/06_Textures/Chalk_Plaster.png?url';
 import { CAPSULE } from '../config/movement';
-import { fixtures, labels, ladders, ledges, rockChains, doors as doorDefs, STRIP, type Fixture } from '../simulation/course';
+import { fixtures, labels, ladders, ledges, rockChains, doors as doorDefs, boats as boatDefs, STRIP, type Fixture } from '../simulation/course';
+import { buildMashoof, buildQuffa, type BoatMats } from './boats';
 import { MAP, decor } from '../simulation/reedbank';
 import { buildDecor } from './decor';
 import { ReedbankLook, SUN_DIR } from './reedbankLook';
@@ -114,6 +115,9 @@ export class YardScene {
   sunOffset = new THREE.Vector3(-12, 22, 9);
   look?: ReedbankLook;
   labelSprites: THREE.Sprite[] = [];
+  /** one mesh per moored boat, same order as course.boats */
+  boatMeshes: THREE.Group[] = [];
+  boatMats: BoatMats = {};
 
   attach(renderer: THREE.WebGLRenderer) {
     this.look?.attach(renderer);
@@ -222,7 +226,16 @@ export class YardScene {
 
     if (MAP === 'reedbank') {
       buildDecor(s, decor.filter((d) => d.kind !== 'palm' && d.kind !== 'tree' && d.kind !== 'reeds'), this.look?.mats.thatch);
+      this.boatMats = { reed: this.look?.mats.thatch, wood: this.look?.mats.wood };
       s.fog = new THREE.Fog(0xcdd4d2, 90, 320);
+    }
+    for (const b of boatDefs) {
+      const m = b.kind === 'quffa' ? buildQuffa(this.boatMats) : buildMashoof(this.boatMats);
+      m.name = b.id;
+      m.position.set(b.pos[0], -0.3, b.pos[1]);
+      m.rotation.y = b.yaw;
+      s.add(m);
+      this.boatMeshes.push(m);
     }
     // Strip markers
     for (const [x, txt] of MAP === 'reedbank' ? [] : [

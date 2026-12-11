@@ -117,3 +117,21 @@ export const ASSUMPTIONS = {
   wadeExitDepth: 0.32,
   pivotTurnAlign: deg(100), // above this heading error free movement slows to pivot
 };
+
+/** Rowing (owner request 2026-12-11). Mashoof: slender bitumen-coated marsh canoe; quffa: round reed coracle. */
+export const BOAT = {
+  hullRadius: 0.75, // waterline collision ball (banks, other hulls)
+  speed: 4.2, // m/s cruising strokes (vs jog 3.1, swim 1.3)
+  sprint: 6.5, // Shift: hard strokes
+  accel: 1.2, // m/s²
+  accelSprint: 1.9,
+  brake: 2.5,
+  drag: 0.35, // glide when not paddling (fraction per second)
+  turnMin: 28, // deg/s when nearly still
+  turnPerSpeed: 26, // extra deg/s once under way
+  quffaSpeed: 1.6,
+  quffaSprint: 2.3,
+  quffaTurn: 75, // spins easily
+  minDepth: 0.45, // bed must be at least this far below the surface
+  boardReach: 2.6,
+};

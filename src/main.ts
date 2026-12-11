@@ -41,6 +41,7 @@ async function boot() {
   const mannequin = new Mannequin(mtag);
   ys.scene.add(mannequin.group);
   const sami = new SamiAvatar();
+  sami.boatMats = ys.boatMats;
   sami.onError = (e) => console.error('Sami model failed to load', e);
   {
     const R = sim.yard.R;
@@ -166,6 +167,7 @@ async function boot() {
   const interp = new THREE.Vector3();
   let fpsEMA = 60;
   let lastIntent: Intent = neutralIntent();
+  let forced: Partial<Intent> | null = null; // capture helper: hold these intent fields
 
   function stepFrame(frameDt: number) {
     if (driver) {
@@ -177,7 +179,7 @@ async function boot() {
         if (replayLoop) startReplay(driver.replay.id);
       }
     } else {
-      lastIntent = input.sample();
+      lastIntent = forced ? { ...input.sample(), ...forced } : input.sample();
       rig.yaw = input.camYaw;
       rig.pitch = input.camPitch;
       sim.frame(frameDt, lastIntent);
@@ -212,6 +214,17 @@ async function boot() {
     ys.capsuleCrouch.visible = m.crouched;
     ys.player.getObjectByName('tag')!.position.y = (m.crouched ? 1.16 : 1.72) + 0.28;
     ys.player.getObjectByName('nose')!.position.y = m.crouched ? 0.85 : 1.25;
+    // boats: moored ones bob where they lie; the one Sami is in follows his interpolated pose
+    const tt = performance.now() / 1000;
+    sim.yard.boats.forEach((b, i) => {
+      const mesh = ys.boatMeshes[i];
+      if (!mesh) return;
+      const mine = m.boat === b;
+      const ph = i * 1.7;
+      mesh.position.set(mine ? interp.x : b.x, (mine ? interp.y : -0.3) + Math.sin(tt * 1.3 + ph) * 0.015 - 0.02, mine ? interp.z : b.z);
+      mesh.rotation.set(Math.sin(tt * 0.9 + ph) * 0.012, mine ? yaw : b.yaw, Math.sin(tt * 1.1 + ph) * 0.02, 'YXZ');
+    });
+    if (m.t?.state === 'boat' && sami.group.visible) sami.group.position.y += Math.sin(tt * 1.3) * 0.015;
     sim.yard.doors.forEach((d, i) => {
       ys.doorMeshes[i].position.set(...d.def.hinge);
       ys.doorMeshes[i].rotation.y = d.yaw;
@@ -267,6 +280,12 @@ async function boot() {
   }
 
   const hint = (t: NonNullable<typeof sim.motor.t>) => {
+    if (t.state === 'boat') {
+      const b = sim.motor.boat!;
+      return `rowing ${b.def.owner}'s ${b.def.kind} (not yours) · W stroke · S back-paddle · A/D turn · Shift hard strokes · E step ashore`;
+    }
+    const near = (t.state === 'ground' || t.state === 'swim') && sim.boatInReach();
+    if (near) return `E: take ${near.def.owner}'s ${near.def.kind} — it isn't yours`;
     if (t.state === 'hang') return 'Space or hold W: climb up · Ctrl: let go';
     if (t.state === 'ladder') return 'W / S: climb · Ctrl: let go';
     if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways (round corners) · Space: leap up / catch a lip / pull up · Space+A/D: leap sideways · Space+S: jump to the wall behind · Ctrl let go';
@@ -327,10 +346,24 @@ async function boot() {
     stepFrame: (dt: number) => stepFrame(dt),
     /** capture helper: put Sami at a spot and aim the live camera (yaw/pitch, radians) */
     pose: (pos: [number, number, number], yaw: number, camYaw: number, camPitch: number) => {
+      if (sim.motor.boat) sim.motor.exitBoat({ x: pos[0], y: pos[1], z: pos[2] });
       sim.teleport(pos, yaw);
       input.camYaw = camYaw;
       input.camPitch = camPitch;
     },
+    /** capture helper: put Sami in boat i at (x, z), gliding at `speed` m/s */
+    boat: (i: number, x: number, z: number, yaw: number, speed: number, camYaw: number, camPitch: number) => {
+      const b = sim.yard.boats[i];
+      if (sim.motor.boat) sim.motor.exitBoat({ x, y: 0, z });
+      b.x = x;
+      b.z = z;
+      b.yaw = yaw;
+      sim.motor.enterBoat(b, sim.motor.waterSurface({ x, y: -0.5, z }) ?? -0.3);
+      (sim.motor as any).boatSpeed = speed;
+      input.camYaw = camYaw;
+      input.camPitch = camPitch;
+    },
+    force: (f: Partial<Intent> | null) => (forced = f),
     setView: (v: 'follow' | 'side') => (view = v),
     setCollision: (on: boolean) => (collisionOn = on),
     setOverlay: (on: boolean) => (overlayOn = on),

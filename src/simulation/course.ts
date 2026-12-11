@@ -80,6 +80,15 @@ export const ledges: LedgeAnchor[] = [];
 export const ladders: LadderAnchor[] = [];
 export const rockChains: RockHoldChain[] = [];
 export const doors: DoorDef[] = [];
+/** Boats moored on the map (owner request 2026-12-11): historically grounded Mesopotamian river craft. */
+export interface BoatDef {
+  id: string;
+  kind: 'mashoof' | 'quffa';
+  owner: string; // villager who owns it; taking it is theft (reputation arrives in phase 6)
+  pos: [number, number]; // x, z on the water
+  yaw: number;
+}
+export const boats: BoatDef[] = [];
 
 export const box = (id: string, center: Vec3, half: Vec3, tag?: BoxFixture['tag'], color = PLASTER, rotY?: number) =>
   fixtures.push({ kind: 'box', id, center, half, tag, color, rotY });

@@ -9,6 +9,7 @@ import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeom
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { fixtures, type Fixture } from '../simulation/course';
+import { Water } from 'three/examples/jsm/objects/Water.js';
 import { VILLAGE, decor, riverEdgeZ, RIVER, type Decor } from '../simulation/reedbank';
 import hdrUrl from '../../production/06_Textures/HDRI/goegap_2k.hdr?url';
 import wallA from '../../production/06_Textures/Reedbank/wall_albedo_2k.jpg?url';
@@ -116,7 +117,7 @@ function worldUV(g: THREE.BufferGeometry) {
 
 export class ReedbankLook {
   group = new THREE.Group();
-  private water: THREE.MeshPhysicalMaterial;
+  private water?: Water;
   private t = 0;
   readonly mats = {
     wall: weathering(pbr(wallA, wallN, wallR, 1.6, { color: 0xfff6ea })),
@@ -132,16 +133,6 @@ export class ReedbankLook {
   };
 
   constructor(private scene: THREE.Scene) {
-    this.water = new THREE.MeshPhysicalMaterial({
-      color: 0x3c5a52,
-      roughness: 0.05,
-      metalness: 0,
-      transparent: true,
-      opacity: 0.9,
-      normalMap: tex(waterNUrl, 6),
-      normalScale: new THREE.Vector2(0.3, 0.3),
-      envMapIntensity: 1.0,
-    });
     scene.add(this.group);
     this.buildFixtures();
     this.buildTerrain();
@@ -168,7 +159,7 @@ export class ReedbankLook {
 
   update(dt: number) {
     this.t += dt;
-    this.water.normalMap!.offset.set(this.t * 0.012, this.t * 0.007);
+    if (this.water) this.water.material.uniforms.time.value = this.t * 0.35;
   }
 
   // ── fixtures → finished meshes ─────────────────────────────────────────
@@ -302,13 +293,34 @@ export class ReedbankLook {
     ribbon(VILLAGE.routes.bank_path, 2.6);
   }
 
+  /**
+   * River: planar-reflection water (three.js Water: mirrored scene + four layers of drifting ripples, sun
+   * glint, Fresnel). Murky green-olive like the lower Euphrates; slightly translucent so the bed reads at
+   * the banks. Drawn after the boats' dry-hull caps (renderOrder) so no water shows inside a hull.
+   */
   private buildWater() {
-    const g = new THREE.PlaneGeometry(600, 240);
-    g.rotateX(-Math.PI / 2);
-    g.translate(50, RIVER.surface, -80);
-    const m = new THREE.Mesh(g, this.water);
-    m.receiveShadow = true;
-    this.group.add(m);
+    const g = new THREE.PlaneGeometry(600, 240); // Water derives its mirror plane from the mesh transform: keep the rotation on the mesh
+    const n = tex(waterNUrl, 1);
+    n.colorSpace = THREE.NoColorSpace;
+    const w = new Water(g, {
+      textureWidth: 1024,
+      textureHeight: 1024,
+      waterNormals: n,
+      sunDirection: SUN_DIR.clone().normalize(),
+      sunColor: 0xfff0d6,
+      waterColor: 0x1a3a30,
+      distortionScale: 1.4,
+      alpha: 0.93,
+      fog: true,
+    });
+    w.material.uniforms.size.value = 6.5; // ripple scale for a river, not open sea
+    w.material.transparent = true;
+    w.rotation.x = -Math.PI / 2;
+    w.position.set(50, RIVER.surface, -80);
+    w.renderOrder = 20;
+    w.receiveShadow = true;
+    this.water = w;
+    this.group.add(w);
   }
 
   // ── architecture detail (visual): roof beams, windows, door frames, spouts, roof shades ──

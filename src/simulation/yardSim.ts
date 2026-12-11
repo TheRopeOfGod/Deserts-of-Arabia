@@ -1,8 +1,8 @@
-import { DT, MAX_CATCHUP_TICKS, RESUME_DISCARD_S } from '../config/movement';
+import { ASSUMPTIONS, BOAT, CAPSULE, DT, MAX_CATCHUP_TICKS, RESUME_DISCARD_S } from '../config/movement';
 import { neutralIntent, type Intent } from '../input/intent';
 import { Motor, type MotorTelemetry } from '../motor/motor';
 import { SPAWN, type Vec3 } from './course';
-import { buildYard, stepDoors, type YardWorld } from './world';
+import { buildYard, QUERY_WORLD, stepDoors, type YardWorld } from './world';
 import { Traversal } from '../traversal/traversal';
 
 /** Fixed-step accumulator: 1/60 s ticks, ≤4 catch-up ticks per frame, backlog discarded on resume. */
@@ -55,7 +55,7 @@ export class YardSim {
     if (it.interact && !this.prevInteract) this.interact();
     this.prevInteract = it.interact;
     stepDoors(this.yard, this.motor.collider);
-    let t = this.traversal.pre(it);
+    let t = this.motor.boat ? null : this.traversal.pre(it);
     if (!t) {
       t = this.motor.step(it);
       this.traversal.post(t);
@@ -103,7 +103,73 @@ export class YardSim {
   }
 
   /** E: toggle the nearest door within 1.6 m that the body faces. */
+  /** Boats taken from their owners (reputation and witnesses arrive in later phases). */
+  thefts: { boat: string; owner: string; tick: number }[] = [];
+
+  /** Nearest boat within reach of the body, or null. */
+  boatInReach() {
+    const s = this.motor.sole;
+    let best: (typeof this.yard.boats)[number] | null = null,
+      bd = BOAT.boardReach;
+    for (const b of this.yard.boats) {
+      const d = Math.hypot(s.x - b.x, s.z - b.z);
+      if (d < bd) (bd = d), (best = b);
+    }
+    return best;
+  }
+
+  /** Step ashore: nearest dry spot within 3 m where he can stand; otherwise slip over the side into the water. */
+  disembark() {
+    const m = this.motor,
+      b = m.boat!;
+    const R = this.yard.R;
+    const surf = m.sole.y;
+    let best: { x: number; y: number; z: number } | null = null,
+      bd = 1e9;
+    for (const r of [1.3, 1.8, 2.4, 3.0])
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        const x = b.x + Math.cos(a) * r,
+          z = b.z + Math.sin(a) * r;
+        const hit = this.yard.world.castRay(new R.Ray({ x, y: surf + 3, z }, { x: 0, y: -1, z: 0 }), 4, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, m.collider);
+        if (!hit) continue;
+        const gy = surf + 3 - hit.timeOfImpact;
+        const p = { x, y: gy + CAPSULE.skin, z };
+        if (gy < surf + 0.1 || !m.canStandAt(p)) continue;
+        // solid footing under the whole footprint, not just the centre (bank edges slope away)
+        let firm = true;
+        for (let j = 0; j < 4 && firm; j++) {
+          const fx = x + Math.cos(j * Math.PI / 2) * 0.3,
+            fz = z + Math.sin(j * Math.PI / 2) * 0.3;
+          const h2 = this.yard.world.castRay(new R.Ray({ x: fx, y: surf + 3, z: fz }, { x: 0, y: -1, z: 0 }), 4, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, m.collider);
+          firm = !!h2 && Math.abs(surf + 3 - h2.timeOfImpact - gy) < 0.08;
+        }
+        if (!firm) continue;
+        const score = r - (gy > surf + 0.25 ? 10 : 0); // dry ground first, shallows only if nothing else
+        if (score < bd) (bd = score), (best = p);
+      }
+    if (best) {
+      m.exitBoat(best);
+      this.events.push(`boat:${b.def.id}:ashore@${m.tick}`);
+    } else {
+      const side = { x: Math.cos(m.yaw), z: -Math.sin(m.yaw) };
+      m.exitBoat({ x: b.x + side.x * 1.3, y: surf - ASSUMPTIONS.swimFloatDepth, z: b.z + side.z * 1.3 });
+      this.events.push(`boat:${b.def.id}:over-the-side@${m.tick}`);
+    }
+  }
+
   interact() {
+    if (this.motor.boat) return this.disembark();
+    const boat = this.boatInReach();
+    if (boat && (this.motor.t?.state === 'ground' || this.motor.t?.state === 'swim')) {
+      const surf = this.motor.waterSurface({ x: boat.x, y: -0.5, z: boat.z }) ?? -0.3;
+      this.motor.enterBoat(boat, surf);
+      if (boat.def.owner !== 'you') {
+        this.thefts.push({ boat: boat.def.id, owner: boat.def.owner, tick: this.motor.tick });
+        this.events.push(`theft:${boat.def.id}:from ${boat.def.owner}@${this.motor.tick}`);
+      }
+      return;
+    }
     const s = this.motor.sole;
     const f = { x: Math.sin(this.motor.yaw), z: Math.cos(this.motor.yaw) };
     for (const d of this.yard.doors) {

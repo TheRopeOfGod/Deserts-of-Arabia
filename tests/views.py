@@ -14,9 +14,23 @@ with sync_playwright() as p:
     pg.goto(base + f"?map={os.environ.get('DOA_MAP', 'yard')}&capture=1&view=follow&collision=0&overlay=0", wait_until="load")
     pg.wait_for_function("window.__doa && window.__doa.ready", timeout=120000)
     pg.wait_for_timeout(4000)  # textures / HDRI
-    for k, (x, y, z, yaw, cy, cp) in enumerate(poses):
-        pg.evaluate(f"__doa.pose([{x},{y},{z}],{yaw},{cy},{cp})")
-        for _ in range(8):
+    for k, pose in enumerate(poses):
+        if len(pose) == 8:  # boat index, x, z, yaw, speed, camYaw, camPitch, frames
+            i, x, z, yaw, sp, cy, cp, n = pose
+            pg.evaluate(f"__doa.boat({int(i)},{x},{z},{yaw},{sp},{cy},{cp})")
+        elif len(pose) == 7:  # x,y,z,yaw,camYaw,camPitch, 1 = lie prone first
+            x, y, z, yaw, cy, cp, _ = pose
+            pg.evaluate(f"__doa.pose([{x},{y},{z}],{yaw},{cy},{cp})")
+            pg.evaluate("__doa.force({crawl: true})")
+            for _ in range(40):
+                pg.evaluate("__doa.stepFrame(1/30)")
+            pg.evaluate("__doa.force(null)")
+            n = 0
+        else:
+            x, y, z, yaw, cy, cp = pose[:6]
+            n = 8
+            pg.evaluate(f"__doa.pose([{x},{y},{z}],{yaw},{cy},{cp})")
+        for _ in range(int(n)):
             pg.evaluate("__doa.stepFrame(1/30)")
         pg.screenshot(path=f"{out}_{k}.png")
     print("errors:", errs)

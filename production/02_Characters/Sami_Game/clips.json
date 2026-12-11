@@ -2023,6 +2023,81 @@
    1.05
   ]
  },
+ "boat_kneel": {
+  "source": "CMU ual1_Fixing_Kneeling (cgspeed BVH), 2.00\u20132.00 s",
+  "frames": 31,
+  "duration": 1.0,
+  "loop": true,
+  "note": "Quaternius UAL1 (CC0) Fixing_Kneeling, held: kneeling in a mashoof (arms placed on the paddle in code); held balanced frame + procedural breathing",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": 55.7,
+  "body_lean_source_deg": 12.7,
+  "body_lean_deg": null,
+  "lean_deg": 55.7,
+  "contacts": {
+   "plant_L": [],
+   "plant_R": [
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.471,
+   0.477
+  ]
+ },
+ "boat_sit": {
+  "source": "CMU ual1_Sitting_Idle_Loop (cgspeed BVH), 0.00\u20131.67 s",
+  "frames": 51,
+  "duration": 1.6667,
+  "loop": true,
+  "note": "Quaternius UAL1 (CC0) Sitting_Idle_Loop: seated in the quffa",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": 20.0,
+  "body_lean_source_deg": -47.3,
+  "body_lean_deg": null,
+  "lean_deg": 20.0,
+  "contacts": {
+   "plant_L": [
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "plant_R": [
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.519,
+   0.519
+  ]
+ },
  "crawl_idle": {
   "source": "CMU 111_03 (cgspeed BVH), 7.93\u20137.93 s",
   "frames": 21,

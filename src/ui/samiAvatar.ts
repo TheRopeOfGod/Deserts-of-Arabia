@@ -6,12 +6,59 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import samiUrl from '../../production/02_Characters/Sami_Game/Sami_game.glb?url';
 import clipMeta from '../../production/02_Characters/Sami_Game/clips.json';
 import type { MotorTelemetry } from '../motor/motor';
-import { ClimbRig, type SurfaceProbe } from './climbRig';
+import { ClimbRig, bone, type SurfaceProbe } from './climbRig';
 import { ProneRig } from './proneRig';
+import { PaddleRig } from './boats';
 
 type Meta = Record<string, { duration: number; loop: boolean; speed_mps?: number; climb_speed_mps?: number }>;
 const META = clipMeta as unknown as Meta;
 const ONE_SHOT = new Set(['parry', 'slide_start', 'slide_exit', 'jump_takeoff', 'land_soft', 'land_hard', 'roll', 'ledge_reach', 'mantle_low', 'mantle_high', 'vault', 'drop', 'pivot_l', 'pivot_r', 'rise', 'fall']);
+
+/**
+ * The game body mesh is only head and hands: under the tunic and trousers there is nothing, so wherever the
+ * cloth parts (legs spread when prone or kneeling, looking up under the hem) you saw straight through the
+ * open cloth tubes. Owner 2026-12-11: "cover this area with clothes, he IS wearing pants". These rigid
+ * cloth-coloured inner forms ride on the pelvis, chest, thigh and shin bones, just inside the clothes.
+ */
+function fillUnderClothes(root: THREE.Object3D) {
+  root.updateMatrixWorld(true);
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3a3530, roughness: 1, metalness: 0 });
+  const pos = (n: string) => bone(root, n).getWorldPosition(new THREE.Vector3());
+  const seg = (parent: string, a: THREE.Vector3, b: THREE.Vector3, r: number, sx = 1, sz = 1) => {
+    const len = a.distanceTo(b);
+    const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.01, len), 4, 12), mat);
+    m.scale.set(sx, 1, sz);
+    m.position.copy(a).add(b).multiplyScalar(0.5);
+    // orient explicitly: capsule axis along the bone, its wide (x) axis kept across the body, not front-to-back
+    const ay = b.clone().sub(a).normalize();
+    const side = new THREE.Vector3().crossVectors(F, new THREE.Vector3(0, 1, 0));
+    const ax = side.addScaledVector(ay, -side.dot(ay)).normalize();
+    const az = new THREE.Vector3().crossVectors(ax, ay);
+    m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(ax, ay, az));
+    m.castShadow = false;
+    m.receiveShadow = true;
+    m.name = 'underclothes';
+    bone(root, parent).attach(m); // keeps the bind-pose placement, then follows the bone
+  };
+  // forward = the way his feet point (heel → toes), whatever axis the export uses
+  const foot = bone(root, 'foot.L');
+  const toe = (foot.children.find((c) => (c as THREE.Bone).isBone) ?? foot) as THREE.Object3D;
+  const F = toe.getWorldPosition(new THREE.Vector3()).sub(foot.getWorldPosition(new THREE.Vector3())).setY(0).normalize();
+  if (F.lengthSq() < 0.5) F.set(0, 0, 1);
+  (window as any).__samiFwd = F.toArray();
+  const fwd = F.clone().multiplyScalar(0.02); // the clothes sit a little forward of the spine line
+  // pelvis / seat (closes the crotch between the trouser legs) and chest
+  const hipL = pos('upperleg01.L'), hipR = pos('upperleg01.R');
+  const pelvis = hipL.clone().add(hipR).multiplyScalar(0.5).add(fwd);
+  // centred between the front and back of the clothes (the spine line sits near the back of the tunic)
+  const chestFwd = F.clone().multiplyScalar(0.06);
+  seg('root', pelvis.clone().setY(pelvis.y - 0.03), pos('spine04').add(fwd), 0.09, 1.45, 1.0);
+  seg('spine02', pos('spine03').add(chestFwd), pos('spine01').add(chestFwd).setY(pos('spine01').y + 0.06), 0.08, 1.6, 1.0);
+  for (const s of ['L', 'R']) {
+    seg(`upperleg02.${s}`, pos(`upperleg01.${s}`).lerp(pelvis, 0.25), pos(`lowerleg01.${s}`), 0.068);
+    seg(`lowerleg01.${s}`, pos(`lowerleg01.${s}`), pos(`foot.${s}`).setY(pos(`foot.${s}`).y + 0.06), 0.05);
+  }
+}
 
 export class SamiAvatar {
   group = new THREE.Group();
@@ -28,7 +75,11 @@ export class SamiAvatar {
   onError?: (e: unknown) => void;
   climb?: ClimbRig;
   prone?: ProneRig;
+  paddle?: PaddleRig;
+  /** set by the scene so the paddle matches the village wood */
+  boatMats: import('./boats').BoatMats = {};
   private wasSliding = false;
+  shoulderY = 0;
   private pitch = 0;
   private probe: SurfaceProbe | null = null;
   private prevPos = new THREE.Vector3();
@@ -47,6 +98,7 @@ export class SamiAvatar {
           }
         });
         this.group.add(g.scene);
+        fillUnderClothes(g.scene);
         this.mixer = new THREE.AnimationMixer(g.scene);
         for (const c of g.animations) {
           const a = this.mixer.clipAction(c);
@@ -57,6 +109,7 @@ export class SamiAvatar {
         }
         this.climb = new ClimbRig(g.scene, this.probe);
         this.prone = new ProneRig(g.scene, this.probe);
+        this.paddle = new PaddleRig(g.scene, this.group, this.boatMats);
         this.play('idle', 1, 0);
         this.ready = true;
       },
@@ -98,6 +151,24 @@ export class SamiAvatar {
     const rate = duration ? m.duration / duration : 1;
     this.overlay = { name, until: this.time + m.duration / rate };
     this.play(name, rate, 0.1);
+  }
+
+  /** Straighten the back over the hips (the kneel capture leans far forward, working on the ground). */
+  private sitUp(yaw: number, lean: number) {
+    const root = this.group.children[0];
+    if (!root) return;
+    this.group.updateMatrixWorld(true);
+    const low = bone(root, 'spine05'),
+      neck = bone(root, 'neck01');
+    const a = low.getWorldPosition(new THREE.Vector3()),
+      d = neck.getWorldPosition(new THREE.Vector3()).sub(a).normalize();
+    const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const target = new THREE.Vector3(0, Math.cos(lean), 0).addScaledVector(f, Math.sin(lean));
+    const q = new THREE.Quaternion().setFromUnitVectors(d, target);
+    const wq = low.getWorldQuaternion(new THREE.Quaternion());
+    const pq = (low.parent as THREE.Object3D).getWorldQuaternion(new THREE.Quaternion());
+    low.quaternion.copy(pq.invert().multiply(q.multiply(wq)));
+    low.updateMatrixWorld(true);
   }
 
   /** Choose the clip for this frame from the latest tick telemetry. */
@@ -218,6 +289,20 @@ export class SamiAvatar {
         this.play(clip, moving ? clamp(Math.max(Math.abs(vy), t.actualSpeed) / base, 0.8, 3.5) : 0.0001, 0.2);
         break;
       }
+      case 'boat':
+        // kneeling on the reed mat, low in the hull; the paddle rig works the arms
+        // mashoof: kneeling on the reed mat; quffa: sitting low in the basket
+        if (t.boat?.startsWith('quffa')) {
+          this.play('boat_sit', 1, 0.3);
+          this.group.position.y -= 0.12;
+          // sits against the right-hand rim and paddles over it (a quffa is too wide to reach from the middle)
+          this.group.position.x -= Math.cos(yaw) * 0.45;
+          this.group.position.z += Math.sin(yaw) * 0.45;
+        } else {
+          this.play('boat_kneel', 1, 0.3);
+          this.group.position.y -= 0.12;
+        }
+        break;
       case 'mantle':
       case 'vault':
         break;
@@ -225,5 +310,19 @@ export class SamiAvatar {
     this.mixer.update(dt);
     this.climb?.apply(dt, climbing, this.group.position, t.wallNormal, this.vel);
     this.prone?.apply(dt, proneOn, this.group.position, yaw, this.vel);
+    if (t.state === 'boat') {
+      this.sitUp(yaw, t.boat?.startsWith('quffa') ? 0.12 : 0.18);
+      // centre the shoulders over the rower's spot so the stroke (laid out around it) is within reach
+      const root = this.group.children[0];
+      const mid = bone(root, 'upperarm01.L').getWorldPosition(new THREE.Vector3()).add(bone(root, 'upperarm01.R').getWorldPosition(new THREE.Vector3())).multiplyScalar(0.5);
+      const loc = this.group.worldToLocal(mid.clone());
+      this.shoulderY = loc.y;
+      const off = this.group.localToWorld(new THREE.Vector3(loc.x, 0, loc.z)).sub(this.group.getWorldPosition(new THREE.Vector3()));
+      this.group.position.sub(off);
+      this.group.updateMatrixWorld(true);
+    }
+    const fwdSpeed = t.vel[0] * Math.sin(yaw) + t.vel[2] * Math.cos(yaw);
+    this.group.updateMatrixWorld(true);
+    this.paddle?.apply(dt, t.state === 'boat', fwdSpeed, this.yawRate, t.actualSpeed > 4.6, t.boat?.startsWith('quffa') ? 'quffa' : 'mashoof');
   }
 }

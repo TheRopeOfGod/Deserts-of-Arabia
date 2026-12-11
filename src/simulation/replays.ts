@@ -415,4 +415,24 @@ REPLAYS.push({
   segs: (villageRoute as Replay['segs']).map((s) => ({ ...s, camPitch: 0.3 })),
 });
 
+// Reedbank boats: steal Fadil's mashoof, row hard downstream, swing to the bank and step ashore (?map=reedbank)
+REPLAYS.push({
+  id: 'boat_theft',
+  title: "Reedbank: steal Fadil's mashoof → row hard downstream → swing to the bank → step ashore",
+  start: { pos: [30, 0, 5.5], yaw: Math.PI },
+  camYaw: Math.PI,
+  camPitch: 0.3,
+  segs: [
+    idle(0.8, { note: "Fadil's mashoof, moored" }),
+    { dur: 1 / 60, interact: true, note: 'E: take it' },
+    idle(0.8, { camYaw: Math.PI / 2 + 0.55, camPitch: 0.22 }),
+    { dur: 4.0, move: [0, 1], gait: 'jog', note: 'rowing' },
+    { dur: 5.0, move: [0, 1], gait: 'sprint', camYaw: Math.PI / 2 + 0.35, note: 'hard strokes (Shift)' },
+    { dur: 2.0, move: [1, 1], gait: 'jog', camYaw: Math.PI / 2 + 0.9, note: 'swing toward the bank (D)' },
+    { dur: 4.5, move: [0, 1], gait: 'jog', note: 'into the shallows: the hull stops short' },
+    { dur: 1 / 60, interact: true, note: 'E: step ashore' },
+    idle(1.6),
+  ],
+});
+
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);
