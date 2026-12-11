@@ -1,15 +1,18 @@
 import type RAPIER from '@dimforge/rapier3d-compat';
-import { ASSUMPTIONS, BOAT, CAPSULE, DT, MOTOR, SPEED } from '../config/movement';
+import { ASSUMPTIONS, BOAT, CAPSULE, DT, HORSE, MOTOR, SPEED } from '../config/movement';
 const THREE_DEG = Math.PI / 180;
 import type { Intent } from '../input/intent';
 import type { Vec3 } from '../simulation/course';
-import { PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world';
+import { MOVE_WORLD, PLAYER_GROUPS, QUERY_WORLD, type YardWorld } from '../simulation/world';
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
-export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb' | 'swim' | 'underwater' | 'boat';
+export type MotorState = 'ground' | 'air' | 'slide' | 'reach' | 'hang' | 'mantle' | 'ladder' | 'vault' | 'wallclimb' | 'swim' | 'underwater' | 'boat' | 'ride';
 
 export interface MotorTelemetry {
+  /** riding */
+  horseGait?: string;
+  horseStamina?: number;
   tick: number;
   sole: Vec3;
   yaw: number;
@@ -70,6 +73,8 @@ export class Motor {
   /** the boat being rowed (live record in yard.boats; its position follows the body) */
   boat: { def: { id: string; kind: 'mashoof' | 'quffa'; owner: string }; x: number; z: number; yaw: number } | null = null;
   boatSpeed = 0;
+  /** riding: the horse's state (owned by the game; the motor moves it) */
+  ride: { stamina: number; gait: 'still' | 'walk' | 'trot' | 'canter' | 'gallop' | 'back'; speed: number; sprintHeld: number } | null = null;
   private surfacing = false;
   underwater = false;
   breath = 1;
@@ -368,7 +373,7 @@ export class Motor {
     }
     const desired = { x: this.vx * DT, y: this.vy * DT, z: this.vz * DT };
     this.ctrl.disableSnapToGround();
-    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_WORLD);
     const mv = this.ctrl.computedMovement();
     const collisions: string[] = [];
     for (let i = 0; i < this.ctrl.numComputedCollisions(); i++) {
@@ -467,6 +472,134 @@ export class Motor {
   }
 
   /** Rowing: W/S stroke forward/back, A/D turn (boat-relative), Shift hard strokes. Never leaves deep water. */
+  /** Mount: the rider's collision becomes the horse's body (a ball around the chest and legs). */
+  enterRide(at: { x: number; y: number; z: number }, yaw: number, stamina: number) {
+    const R = this.y.R;
+    this.ride = { stamina, gait: 'still', speed: 0, sprintHeld: 0 };
+    this.swimming = this.underwater = false;
+    this.crouched = this.crawling = false;
+    this.slideT = this.dodgeT = 0;
+    this.collider.setShape(new R.Ball(HORSE.bodyRadius));
+    this.collider.setTranslationWrtParent({ x: 0, y: HORSE.bodyCentre, z: 0 });
+    this.ctrl.setMaxSlopeClimbAngle(HORSE.maxSlope);
+    this.sole = { ...at };
+    this.yaw = yaw;
+    this.vx = this.vy = this.vz = 0;
+    this.body.setNextKinematicTranslation(this.sole);
+    this.body.setTranslation(this.sole, true);
+  }
+  exitRide(at: { x: number; y: number; z: number }) {
+    this.ride = null;
+    this.ctrl.setMaxSlopeClimbAngle(MOTOR.maxSlopeClimb);
+    this.exitBoat(at); // same landing: restores the standing capsule and settles onto the ground
+  }
+  private rideStep(it: Intent): MotorTelemetry {
+    const R = this.y.R;
+    const r = this.ride!;
+    this.tick++;
+    this.prevSole = { ...this.sole };
+    this.prevYaw = this.yaw;
+    // gait from input: Q walk · default trot · Shift canter → held longer: gallop (needs stamina) · S back up
+    const fwd = it.moveZ;
+    r.sprintHeld = it.gait === 'sprint' && fwd > 0.1 ? r.sprintHeld + DT : 0;
+    let gait: NonNullable<Motor['ride']>['gait'] = 'still';
+    if (fwd > 0.1) gait = it.gait === 'walk' ? 'walk' : it.gait === 'sprint' ? (r.sprintHeld > HORSE.gallopAfter && r.stamina > 15 ? 'gallop' : r.stamina > 3 ? 'canter' : 'trot') : 'trot';
+    else if (fwd < -0.1) gait = 'back';
+    const target = gait === 'still' ? 0 : gait === 'back' ? -HORSE.gaits.back : HORSE.gaits[gait];
+    const dv = target - r.speed;
+    r.speed += Math.sign(dv) * Math.min(Math.abs(dv), (dv > 0 ? HORSE.accel : HORSE.brake) * DT);
+    // stamina
+    if (gait === 'canter') r.stamina = Math.max(0, r.stamina - HORSE.staminaUse.canter * DT);
+    else if (gait === 'gallop') r.stamina = Math.max(0, r.stamina - HORSE.staminaUse.gallop * DT);
+    else r.stamina = Math.min(100, r.stamina + (gait === 'still' ? HORSE.staminaRecover.still : gait === 'walk' ? HORSE.staminaRecover.walk : HORSE.staminaRecover.trot) * DT);
+    // the gait the legs show follows actual speed
+    const sp = Math.abs(r.speed);
+    r.gait = r.speed < -0.05 ? 'back' : sp < 0.1 ? 'still' : sp < 2.6 ? 'walk' : sp < 5.2 ? 'trot' : sp < 8.8 ? 'canter' : 'gallop';
+    const turnDeg = HORSE.turnDegAtRest + (HORSE.turnDegAtGallop - HORSE.turnDegAtRest) * Math.min(1, sp / HORSE.gaits.gallop);
+    this.yaw = wrap(this.yaw - it.moveX * THREE_DEG * turnDeg * DT);
+    const fx = Math.sin(this.yaw),
+      fz = Math.cos(this.yaw);
+    // horizontal sweep of the raised body ball; the hooves follow the ground by a probe
+    const desired = { x: fx * r.speed * DT, y: 0, z: fz * r.speed * DT };
+    this.ctrl.disableSnapToGround();
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_WORLD);
+    const mv = this.ctrl.computedMovement();
+    const probe = (x: number, z: number) => {
+      const h = this.y.world.castRay(new R.Ray({ x, y: this.sole.y + 1.5, z }, { x: 0, y: -1, z: 0 }), 1.5 + HORSE.maxDrop + 0.5, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.collider);
+      return h ? this.sole.y + 1.5 - h.timeOfImpact : null;
+    };
+    {
+      const step = Math.hypot(mv.x, mv.z);
+      const gy = probe(this.sole.x + mv.x, this.sole.z + mv.z);
+      const tooSteep = gy !== null && step > 1e-4 && gy - this.sole.y > Math.tan(HORSE.maxSlope) * step + 0.06;
+      const drop = gy === null || this.sole.y - gy > HORSE.maxDrop;
+      if (tooSteep || drop) {
+        mv.x = mv.z = 0;
+        r.speed *= 0.3;
+        this.grounded = true;
+      } else {
+        mv.y = gy! - this.sole.y;
+        this.grounded = true;
+      }
+    }
+    const collisions: string[] = [];
+    for (let i = 0; i < this.ctrl.numComputedCollisions(); i++) {
+      const c = this.ctrl.computedCollision(i);
+      const o = c?.collider ? this.y.owners.get(c.collider.handle) : undefined;
+      if (o && !collisions.includes(o)) collisions.push(o);
+    }
+    // refuses deep water: no step where the surface stands more than maxWade above the bed
+    const nx = this.sole.x + mv.x,
+      nz = this.sole.z + mv.z;
+    const surf = this.waterSurface({ x: nx, y: this.sole.y + 0.2, z: nz });
+    if (surf !== null) {
+      const hit = this.y.world.castRay(new R.Ray({ x: nx, y: surf + 0.5, z: nz }, { x: 0, y: -1, z: 0 }), 4, true, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD, this.collider);
+      const bed = hit ? surf + 0.5 - hit.timeOfImpact : -99;
+      if (surf - bed > HORSE.maxWade) {
+        mv.x = mv.z = 0;
+        r.speed = 0;
+        collisions.push('deep water');
+      }
+    }
+    const dh = Math.hypot(desired.x, desired.z);
+    if (dh > 1e-5 && Math.hypot(mv.x, mv.z) < dh * 0.4) r.speed *= 0.5; // pulled up by an obstacle
+    this.sole.x += mv.x;
+    this.sole.y += mv.y;
+    this.sole.z += mv.z;
+    this.vy = 0;
+    this.body.setNextKinematicTranslation(this.sole);
+    this.vx = fx * r.speed;
+    this.vz = fz * r.speed;
+    const prev = this.t!;
+    this.t = {
+      ...prev,
+      tick: this.tick,
+      sole: [this.sole.x, this.sole.y, this.sole.z],
+      yaw: this.yaw,
+      vel: [this.vx, this.vy, this.vz],
+      actualSpeed: Math.hypot(mv.x, mv.z) / DT,
+      commandedSpeed: Math.abs(target),
+      state: 'ride',
+      grounded: this.grounded,
+      crouched: false,
+      crawling: false,
+      sliding: false,
+      dodging: false,
+      parry: null,
+      jumpedThisTick: false,
+      landedThisTick: false,
+      collisions,
+      action: null,
+      actionT: 0,
+      hands: null,
+      wallNormal: null,
+      boat: null,
+      horseGait: r.gait,
+      horseStamina: r.stamina,
+    };
+    return this.t;
+  }
+
   private boatStep(it: Intent): MotorTelemetry {
     const R = this.y.R;
     const b = this.boat!;
@@ -488,7 +621,7 @@ export class Motor {
       fz = Math.cos(this.yaw);
     const desired = { x: fx * this.boatSpeed * DT, y: surf - this.sole.y, z: fz * this.boatSpeed * DT };
     this.ctrl.disableSnapToGround();
-    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_WORLD);
     const mv = this.ctrl.computedMovement();
     // keep to water deep enough to float: the bed under the new spot must be well below the surface
     const nx = this.sole.x + mv.x,
@@ -548,6 +681,7 @@ export class Motor {
 
   step(it: Intent) {
     if (this.boat) return this.boatStep(it);
+    if (this.ride) return this.rideStep(it);
     // ── swimming takes over in deep water ──
     const surf = this.waterSurface();
     if (!this.swimming && surf !== null && surf - this.sole.y >= ASSUMPTIONS.swimEnterDepth) {
@@ -751,7 +885,7 @@ export class Motor {
     if (this.vy > 0) this.ctrl.disableSnapToGround();
     else this.ctrl.enableSnapToGround(ASSUMPTIONS.snapToGround);
 
-    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, QUERY_WORLD);
+    this.ctrl.computeColliderMovement(this.collider, desired, R.QueryFilterFlags.EXCLUDE_SENSORS, MOVE_WORLD);
     const mv = this.ctrl.computedMovement();
     // Autostep may only lift while the character is trying to travel horizontally.
     // (Rapier can report a step-up with zero planar intent, e.g. on a stance change beside a wall.)

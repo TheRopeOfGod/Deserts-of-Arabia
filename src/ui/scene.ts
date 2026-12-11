@@ -188,7 +188,7 @@ export class YardScene {
         m.castShadow = m.receiveShadow = true;
         m.name = f.id;
         s.add(m);
-      } else {
+      } else if (f.kind === 'water') {
         const g = new THREE.BoxGeometry(f.half[0] * 2, f.half[1] * 2, f.half[2] * 2);
         const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x4f7f8c, transparent: true, opacity: 0.45, roughness: 0.2, depthWrite: false }));
         m.position.set(...f.center);

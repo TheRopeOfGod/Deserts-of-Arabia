@@ -3,10 +3,14 @@ import { DT } from '../config/movement';
 import { boats as boatDefs, doors, fixtures, type DoorDef, type Fixture } from './course';
 
 // Collision groups: 16-bit membership << 16 | filter.
-export const G = { STATIC: 0x0001, PLAYER: 0x0002, SENSOR: 0x0004, DOOR: 0x0008 };
+export const G = { STATIC: 0x0001, PLAYER: 0x0002, SENSOR: 0x0004, DOOR: 0x0008, NPC: 0x0010 };
 export const groups = (member: number, filter: number) => (member << 16) | filter;
 export const STATIC_GROUPS = groups(G.STATIC, 0xffff);
-export const PLAYER_GROUPS = groups(G.PLAYER, G.STATIC | G.DOOR | G.SENSOR);
+export const PLAYER_GROUPS = groups(G.PLAYER, G.STATIC | G.DOOR | G.SENSOR | G.NPC);
+/** Player movement sweeps: statics, doors and people/animals (camera and ledge queries ignore people). */
+export const MOVE_WORLD = groups(0xffff, G.STATIC | G.DOOR | G.NPC);
+/** People and animals: solid to the player only. */
+export const NPC_GROUPS = groups(G.NPC, G.PLAYER);
 /** Filter used by player/camera queries: hit static geometry and doors only. */
 export const QUERY_WORLD = groups(0xffff, G.STATIC | G.DOOR);
 
@@ -52,6 +56,12 @@ export function buildYard(): YardWorld {
         .setCollisionGroups(STATIC_GROUPS)
         .setFriction(0.9);
       owners.set(world.createCollider(d).handle, f.id);
+    } else if (f.kind === 'heightfield') {
+      const d = RAPIER.ColliderDesc.heightfield(f.nz, f.nx, f.heights, { x: f.nx * f.step, y: 1, z: f.nz * f.step })
+        .setTranslation(...f.center)
+        .setCollisionGroups(STATIC_GROUPS)
+        .setFriction(0.9);
+      owners.set(world.createCollider(d).handle, f.id);
     } else if (f.kind === 'hull') {
       const d = RAPIER.ColliderDesc.convexHull(new Float32Array(f.points.flat()))!.setCollisionGroups(STATIC_GROUPS);
       owners.set(world.createCollider(d).handle, f.id);
@@ -92,6 +102,11 @@ export function buildYard(): YardWorld {
 const DOOR_RATE = (120 * Math.PI) / 180; // rad/s
 
 /** Advance hinged leaves. A leaf waits (does not move) if its next pose would overlap the player. */
+/** Enable/disable a static fixture's collider by id (e.g. the village gate leaf). */
+export function setFixtureEnabled(y: YardWorld, id: string, on: boolean) {
+  for (const [h, owner] of y.owners) if (owner === id) y.world.getCollider(h)?.setEnabled(on);
+}
+
 export function stepDoors(y: YardWorld, player: RAPIER.Collider) {
   for (const d of y.doors) {
     d.blocked = false;

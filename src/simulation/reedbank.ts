@@ -8,6 +8,7 @@
 // movement yard's fixture lists in place, so world, scene and traversal pick the village up unchanged.
 import plan from '../../production/11_World_Design/Reedbank.json';
 import { boats, box, doors, fixtures, labels, ladders, ledges, rockChains, SPAWN, type Vec3 } from './course';
+import { buildWilderness, GATE } from './world2';
 
 type Building = (typeof plan.buildings)[number];
 
@@ -155,7 +156,7 @@ export function buildReedbank() {
   }
   // the river runs on beyond the village both ways (boats): south-bank land and a far bank to keep boats in it
   box('land_west', [-50, -0.5, (12 + 120) / 2], [50, 0.5, (120 - 12) / 2], 'ground', GROUND);
-  box('land_east', [150, -0.5, (8 + 120) / 2], [50, 0.5, (120 - 8) / 2], 'ground', GROUND);
+  // east of the village the wilderness heightfield is the ground (world2.ts)
   box('land_far_bank', [50, -0.5, -55], [150, 0.5, 28], 'ground', GROUND);
   box('river_bed', [50, RIVER.bed - 0.5, -6], [150, 0.5, 24], 'ground', BED);
   fixtures.push({ kind: 'water', id: 'river', center: [50, (RIVER.surface + RIVER.bed) / 2, -6], half: [150, (RIVER.surface - RIVER.bed) / 2, 24] });
@@ -294,14 +295,17 @@ export function buildReedbank() {
   const FENCE = 0x8a6a48;
   box('fence_s', [50, 0.55, 79.6], [50, 0.55, 0.08], 'wall', FENCE);
   box('fence_w', [0.4, 0.55, 46], [0.08, 0.55, 34], 'wall', FENCE);
-  box('fence_e', [99.6, 0.55, 46], [0.08, 0.55, 34], 'wall', FENCE);
+  // east fence with the gate gap (world2 adds the posts and the barred leaf)
+  box('fence_e_n', [99.6, 0.55, (12 + GATE.z0 - 0.3) / 2], [0.08, 0.55, (GATE.z0 - 0.3 - 12) / 2], 'wall', FENCE);
+  box('fence_e_s', [99.6, 0.55, (GATE.z1 + 0.3 + 80) / 2], [0.08, 0.55, (80 - GATE.z1 - 0.3) / 2], 'wall', FENCE);
   for (const [id, c, h] of [
     ['boundary_s', [50, 4, 81], [52, 4, 0.5]],
     ['boundary_w', [-1, 4, 46], [0.5, 4, 35]], // land only: the river stays open
-    ['boundary_e', [101, 4, 46], [0.5, 4, 35]],
+    // the east boundary is open only at the gate; the river and the wilderness have their own edges
+    ['boundary_e_n', [101, 4, (11 + GATE.z0 - 0.3) / 2], [0.5, 4, (GATE.z0 - 0.3 - 11) / 2]],
+    ['boundary_e_s', [101, 4, (GATE.z1 + 0.3 + 81) / 2], [0.5, 4, (81 - GATE.z1 - 0.3) / 2]],
     ['boundary_river_w', [-100, 4, 40], [0.5, 4, 80]],
-    ['boundary_river_e', [200, 4, 40], [0.5, 4, 80]],
-    ['boundary_far_s', [50, 4, 119], [150, 4, 0.5]],
+    ['boundary_far_s', [0, 4, 119], [100, 4, 0.5]],
     ['boundary_far_bank', [50, 4, -32], [150, 4, 0.5]],
   ] as [string, Vec3, Vec3][])
     box(id, c, h, 'boundary');
@@ -315,6 +319,9 @@ export function buildReedbank() {
   moor('mashoof_umm_salim', 'mashoof', 'Umm Salim', 58, 1.5, -Math.PI / 2 - 0.1);
   moor('mashoof_ferry', 'mashoof', 'the ferryman', 74, 1.7, Math.PI / 2 - 0.15);
   moor('quffa_bread', 'quffa', 'the baker', 14, 1.6, 0);
+
+  // beyond the gate: wilderness, two routes, Thamila (phases 5–6)
+  buildWilderness(building as never, (b) => (plan.buildings as unknown[]).push(b), decor as never);
 
   // first spawn near (16,72), facing the stable
   SPAWN.pos = [16, 0, 72];

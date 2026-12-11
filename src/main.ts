@@ -16,12 +16,18 @@ import { YardScene, textSprite } from './ui/scene';
 import { Mannequin } from './ui/mannequin';
 import { SamiAvatar } from './ui/samiAvatar';
 import './ui/style.css';
+import './ui/game.css';
+import { Game } from './game/game';
+import { newGame } from './game/state';
+import { GameView } from './ui/gameView';
+import { Hud } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.get('capture') === '1';
 const FPS_CAP = Number(params.get('fps') ?? 0);
 let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
-let overlayOn = params.get('overlay') !== '0';
+// the developer overlay: on in the test yard, off in the game (F3 toggles)
+let overlayOn = params.has('overlay') ? params.get('overlay') !== '0' : MAP !== 'reedbank';
 // collision boxes: a debug view, on by default only in the movement test yard (F1 toggles; ?collision=1/0 forces)
 let collisionOn = params.has('collision') ? params.get('collision') !== '0' : MAP !== 'reedbank';
 type Body = 'sami' | 'mannequin' | 'capsule';
@@ -37,6 +43,23 @@ async function boot() {
 
   const sim = new YardSim(SPAWN.pos, SPAWN.yaw);
   const ys = new YardScene(sim.yard);
+  // the game (phases 3–6) runs in the village map
+  const savedSettings = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('doa.gameSettings') ?? 'null');
+    } catch {
+      return null;
+    }
+  })();
+  const fresh = () => {
+    const g = newGame();
+    if (savedSettings) g.settings = { ...g.settings, ...savedSettings };
+    return g;
+  };
+  const game = MAP === 'reedbank' ? new Game(sim, fresh()) : null;
+  const gameView = game ? new GameView(game, ys.scene) : null;
+  if (gameView) gameView.gateLeaf = ys.look?.group.getObjectByName('gate_leaf') ?? null;
+  const hud = game ? new Hud(game) : null;
   const mtag = textSprite('DIAGNOSTIC MANNEQUIN', 'not Sami · placeholder until A1', '#ffd9a0');
   mtag.scale.multiplyScalar(0.27);
   const mannequin = new Mannequin(mtag);
@@ -83,10 +106,54 @@ async function boot() {
 
   input.onSuspend = (reason) => {
     if (driver) return; // replays run without pointer lock
+    if (game && hud && !hud.title) {
+      // in the game: an open panel keeps the world running (people walk on, the clock waits);
+      // letting go of the mouse otherwise means pause
+      if (!game.panel) game.openPanel('pause');
+      return;
+    }
     sim.suspend(reason);
   };
-  input.onResume = () => sim.resume();
+  input.onResume = () => {
+    sim.resume();
+    if (game?.panel === 'pause') game.closePanel();
+  };
   if (!CAPTURE) sim.suspend('waiting for pointer lock');
+  if (game && hud) {
+    hud.title = !CAPTURE && !params.get('replay') && params.get('play') !== '1';
+    const take = () => {
+      hud.title = false;
+      sim.resume();
+      canvas.requestPointerLock?.();
+    };
+    hud.onNewGame = () => {
+      game.load(fresh());
+      hud.slot = `journey-${Date.now().toString(36)}`;
+      game.caption('A fictional journey set in seventh-century Arabia and Mesopotamia.', 'note', 8);
+      game.caption('Mira at the mat workshop has work for a courier. Talk to people (E).', 'note', 8);
+      take();
+    };
+    hud.onLoad = async (slot) => {
+      try {
+        const st = await hud.store.load(slot);
+        game.load(st);
+        hud.slot = slot;
+        take();
+      } catch (e) {
+        hud.titleMsg = `Could not load that journey: ${(e as Error).message}`;
+      }
+    };
+    hud.onResume = () => canvas.requestPointerLock?.();
+    hud.onQuitToTitle = () => {
+      game.closePanel();
+      hud.title = true;
+      void hud.refreshSlots();
+      document.exitPointerLock?.();
+      sim.suspend('title');
+    };
+    game.onAutosave = () => void hud.save();
+    if (!hud.title) sim.resume();
+  }
 
   /** reload on another map, keeping the other URL options (optionally starting a replay there) */
   const gotoMap = (map: string, replay?: string) => {
@@ -99,6 +166,8 @@ async function boot() {
   const startReplay = (id: string) => {
     const r = replayById(id);
     if (!r) return false;
+    game?.setActive(false);
+    if (hud) hud.title = false;
     if ((r.map ?? 'yard') !== MAP) {
       // each replay belongs to one map: the boat run on the empty test yard would just stand on the grid
       if (CAPTURE) return false;
@@ -116,6 +185,7 @@ async function boot() {
   };
   const stopReplay = () => {
     driver = null;
+    game?.setActive(true);
     if (!input.locked) sim.suspend('replay stopped');
   };
 
@@ -180,10 +250,10 @@ async function boot() {
       e.preventDefault();
       overlayOn = !overlayOn;
     }
-    if (e.code === 'KeyM') body = BODIES[(BODIES.indexOf(body) + 1) % BODIES.length];
+    if (e.code === (game ? 'F6' : 'KeyM')) (e.preventDefault(), (body = BODIES[(BODIES.indexOf(body) + 1) % BODIES.length]));
     if (e.code === 'Digit1') view = 'follow';
     if (e.code === 'Digit2') view = 'side';
-    if (e.code === 'KeyR' && !driver) sim.teleport(SPAWN.pos, SPAWN.yaw);
+    if (e.code === 'KeyR' && !driver && !game) sim.teleport(SPAWN.pos, SPAWN.yaw);
   });
 
   // ── frame ──
@@ -296,10 +366,18 @@ async function boot() {
       if (p) mk.position.set(...p);
     });
 
+    if (game && gameView && hud) {
+      // panels need the mouse: let go of pointer lock while one is open
+      if (game.panel && input.locked) document.exitPointerLock?.();
+      gameView.ridden = m.ride ? { pos: interp.clone(), yaw } : null;
+      gameView.update(frameDt, camera, ys.sun, ys.sunOffset, renderer, interp);
+      ys.sun.position.copy(interp).add(ys.sunOffset);
+      hud.update(rig.yaw);
+    }
     renderer.render(ys.scene, camera);
     if (overlayOn) drawOverlay(pose);
     $('#hud').style.display = overlayOn ? '' : 'none';
-    $('#paused').style.display = sim.paused && !driver && !CAPTURE ? '' : 'none';
+    $('#paused').style.display = !CAPTURE && !driver && (game ? !hud!.title && !game.panel && !input.locked : sim.paused) ? '' : 'none';
   }
 
   const hint = (t: NonNullable<typeof sim.motor.t>) => {
@@ -363,6 +441,10 @@ async function boot() {
 
   // Capture/test API (read-only telemetry + deterministic stepping).
   (window as any).__doa = {
+    game,
+    gameView,
+    hud,
+    viewReady: () => !gameView || gameView.ready,
     ready: true,
     replays: REPLAYS.map((r) => ({ id: r.id, title: r.title, duration: r.segs.reduce((a, s) => a + s.dur, 0) })),
     startReplay,

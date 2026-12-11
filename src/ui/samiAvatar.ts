@@ -153,6 +153,32 @@ export class SamiAvatar {
     this.play(name, rate, 0.1);
   }
 
+  /** Riding seat: thighs down and apart around the barrel, lower legs hanging, a little rise with the trot. */
+  private straddle(yaw: number, gait: string) {
+    const root = this.group.children[0];
+    if (!root) return;
+    this.group.updateMatrixWorld(true);
+    const f = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const side = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw)); // character's left
+    const rot = (name: string, axis: THREE.Vector3, ang: number) => {
+      const b = bone(root, name);
+      const pq = (b.parent as THREE.Object3D).getWorldQuaternion(new THREE.Quaternion());
+      const wq = b.getWorldQuaternion(new THREE.Quaternion());
+      const q = new THREE.Quaternion().setFromAxisAngle(axis, ang).multiply(wq);
+      b.quaternion.copy(pq.invert().multiply(q));
+      b.updateMatrixWorld(true);
+    };
+    for (const [s, k] of [['L', 1], ['R', -1]] as const) {
+      // swing the thigh down about the lateral axis, then out to the side
+      rot(`upperleg01.${s}`, side, 0.75);
+      rot(`upperleg01.${s}`, f, -k * 0.38);
+      rot(`lowerleg01.${s}`, side, -0.35);
+    }
+    const bounce = gait === 'trot' ? Math.abs(Math.sin(performance.now() / 160)) * 0.04 : gait === 'canter' ? Math.sin(performance.now() / 220) * 0.03 : 0;
+    this.group.position.y += bounce;
+    this.sitUp(yaw, gait === 'gallop' ? 0.35 : gait === 'canter' ? 0.2 : 0.06);
+  }
+
   /** Straighten the back over the hips (the kneel capture leans far forward, working on the ground). */
   private sitUp(yaw: number, lean: number) {
     const root = this.group.children[0];
@@ -303,6 +329,11 @@ export class SamiAvatar {
           this.group.position.y -= 0.12;
         }
         break;
+      case 'ride':
+        // in the saddle: the seated clip, raised to Ash's back; legs straddle in straddle()
+        this.play('boat_sit', 1, 0.3);
+        this.group.position.y += 0.98;
+        break;
       case 'mantle':
       case 'vault':
         break;
@@ -310,6 +341,7 @@ export class SamiAvatar {
     this.mixer.update(dt);
     this.climb?.apply(dt, climbing, this.group.position, t.wallNormal, this.vel);
     this.prone?.apply(dt, proneOn, this.group.position, yaw, this.vel);
+    if (t.state === 'ride') this.straddle(yaw, t.horseGait ?? 'still');
     if (t.state === 'boat') {
       this.sitUp(yaw, t.boat?.startsWith('quffa') ? 0.12 : 0.18);
       // centre the shoulders over the rower's spot so the stroke (laid out around it) is within reach

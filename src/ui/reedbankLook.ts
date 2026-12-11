@@ -40,6 +40,12 @@ import reedsUrl from '../../production/06_Textures/Reedbank/reeds.png?url';
 import grassUrl from '../../production/06_Textures/Reedbank/grass.png?url';
 import leafUrl from '../../production/06_Textures/Reedbank/leaf_cluster.png?url';
 import waterNUrl from '../../production/06_Textures/Reedbank/water_normal.png?url';
+import rockA from '../../production/06_Textures/PolyHaven/rock_face_03/rock_face_03_Diffuse_1k.jpg?url';
+import rockN from '../../production/06_Textures/PolyHaven/rock_face_03/rock_face_03_nor_gl_1k.jpg?url';
+import rockR from '../../production/06_Textures/PolyHaven/rock_face_03/rock_face_03_arm_1k.jpg?url';
+import rgA from '../../production/06_Textures/PolyHaven/rocky_terrain_02/rocky_terrain_02_Diffuse_1k.jpg?url';
+import rgN from '../../production/06_Textures/PolyHaven/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg?url';
+import { wildHeight, WELL } from '../simulation/world2';
 import vase1 from '../../production/04_Environment/PolyHaven/ceramic_vase_01.glb?url';
 import vase3 from '../../production/04_Environment/PolyHaven/ceramic_vase_03.glb?url';
 import planter from '../../production/04_Environment/PolyHaven/planter_pot_clay.glb?url';
@@ -130,6 +136,8 @@ export class ReedbankLook {
     lane: pbr(laneA, laneN, null, 2.5, { color: 0xfff0d8, roughness: 1, envMapIntensity: 0.5, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, vertexColors: true }),
     bank: pbr(bankA, bankN, null, 2.5, { color: 0xd8c4a8 }),
     bark: pbr(barkA, barkN, null, 1.0, { color: 0xb49576 }),
+    rock: pbr(rockA, rockN, rockR, 3.5, { color: 0xe8d2b4 }),
+    rockyGround: pbr(rgA, rgN, null, 4.0, { color: 0xf0dcc0, vertexColors: true, roughness: 1, envMapIntensity: 0.55 }),
   };
 
   constructor(private scene: THREE.Scene) {
@@ -164,6 +172,7 @@ export class ReedbankLook {
 
   // ── fixtures → finished meshes ─────────────────────────────────────────
   private matFor(f: Extract<Fixture, { kind: 'box' }>) {
+    if (f.tag === 'rock') return this.mats.rock;
     const c = f.color ?? 0;
     if (c === 0x7a5a3c) return this.mats.wood;
     if (c === 0x8a6a48) return this.mats.plank;
@@ -203,6 +212,14 @@ export class ReedbankLook {
 
   // ── terrain: one continuous surface with a real river bank (visual) ───────
   static height(x: number, z: number): number {
+    if (x > 100) {
+      // blend from the village ground into the wilderness heightfield
+      const w = THREE.MathUtils.smoothstep(x, 100, 104);
+      return THREE.MathUtils.lerp(ReedbankLook.villageHeight(x, z), wildHeight(x, z), w);
+    }
+    return ReedbankLook.villageHeight(x, z);
+  }
+  static villageHeight(x: number, z: number): number {
     const e = riverEdgeZ(Math.min(100, Math.max(0, x)));
     const d = e - z; // metres north of the bank line (into the river)
     let h = 0;
@@ -217,10 +234,10 @@ export class ReedbankLook {
   }
   private buildTerrain() {
     const x0 = -140,
-      x1 = 240,
+      x1 = 640,
       z0 = -120,
-      z1 = 200,
-      step = 1.5;
+      z1 = 220,
+      step = 2;
     const nx = Math.round((x1 - x0) / step),
       nz = Math.round((z1 - z0) / step);
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz);
@@ -242,9 +259,51 @@ export class ReedbankLook {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.computeVertexNormals();
     worldUV(g);
-    const m = new THREE.Mesh(g, this.mats.ground);
+    // steep or high ridge faces get the rocky ground; everything else the dry mud (two material groups)
+    const idx = g.index!;
+    const nrm = g.attributes.normal;
+    const soft: number[] = [],
+      rocky: number[] = [];
+    for (let i = 0; i < idx.count; i += 3) {
+      const a = idx.getX(i),
+        b2 = idx.getX(i + 1),
+        c = idx.getX(i + 2);
+      const ny = (nrm.getY(a) + nrm.getY(b2) + nrm.getY(c)) / 3;
+      const hy = (p.getY(a) + p.getY(b2) + p.getY(c)) / 3;
+      const xx = (p.getX(a) + p.getX(b2) + p.getX(c)) / 3;
+      (xx > 104 && (ny < 0.93 || hy > 4.5) ? rocky : soft).push(a, b2, c);
+    }
+    g.setIndex([...soft, ...rocky]);
+    g.clearGroups();
+    g.addGroup(0, soft.length, 0);
+    g.addGroup(soft.length, rocky.length, 1);
+    const m = new THREE.Mesh(g, [this.mats.ground, this.mats.rockyGround]);
     m.receiveShadow = true;
     this.group.add(m);
+    this.buildWild();
+  }
+
+  /** Beyond the gate: ridge path and farm road tracks, wells. */
+  private buildWild() {
+    // wells: a plastered ring, a timber frame and a hanging bucket
+    for (const [wx, wz] of [[WELL.x, WELL.z], [510, 54]]) {
+      const y = ReedbankLook.height(wx, wz);
+      const f = new THREE.Group();
+      const beam = new THREE.BoxGeometry(0.12, 2.0, 0.12);
+      for (const s of [-1, 1]) {
+        const post = new THREE.Mesh(beam, this.mats.wood);
+        post.position.set(s * 0.85, 1.0, 0);
+        f.add(post);
+      }
+      const top = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.12, 0.12), this.mats.wood);
+      top.position.y = 2.0;
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.12, 0.26, 10), this.mats.wood);
+      bucket.position.set(0, 1.2, 0);
+      f.add(top, bucket);
+      f.position.set(wx, y, wz);
+      f.traverse((c) => ((c as THREE.Mesh).castShadow = true));
+      this.group.add(f);
+    }
   }
 
   /** Worn earth along the plan's market lane and bank path (soft-edged ribbons). */
@@ -291,6 +350,10 @@ export class ReedbankLook {
     };
     ribbon(VILLAGE.routes.market_lane, 4.2);
     ribbon(VILLAGE.routes.bank_path, 2.6);
+    // the road east: gate → fork; ridge path; farm road
+    ribbon([[86, 53], [100, 53], [118, 54], [140, 56]], 3.4);
+    ribbon([[140, 56], [190, 55], [240, 54], [292, 54], [340, 55], [400, 54], [460, 52], [478, 52]], 2.0);
+    ribbon([[140, 56], [150, 78], [170, 104], [210, 112], [260, 113], [320, 112], [380, 110], [430, 100], [466, 80], [490, 60]], 3.0);
   }
 
   /**

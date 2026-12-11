@@ -52,15 +52,17 @@ export class YardSim {
 
   /** One fixed tick. */
   tick(it: Intent): MotorTelemetry {
+    if (this.inputLocked) it = { ...neutralIntent(it.camYaw, it.camPitch), slideSeq: it.slideSeq, dodgeSeq: it.dodgeSeq, parrySeq: it.parrySeq };
     if (it.interact && !this.prevInteract) this.interact();
     this.prevInteract = it.interact;
     stepDoors(this.yard, this.motor.collider);
-    let t = this.motor.boat ? null : this.traversal.pre(it);
+    let t = this.motor.boat || this.motor.ride ? null : this.traversal.pre(it);
     if (!t) {
       t = this.motor.step(it);
       this.traversal.post(t);
     }
     this.yard.world.step();
+    this.afterTick?.(t);
     if (t.sole[1] < -10) {
       // Safety net: anything below the world respawns at the spawn point.
       this.events.push(`respawn:fell@${this.motor.tick}`);
@@ -158,7 +160,19 @@ export class YardSim {
     }
   }
 
+  /** Game layer: handle E first (talk, knock, refill …); return true when it consumed the press. */
+  interactHook?: () => boolean;
+  /** Game layer: may a door be opened by the player right now? 'knock' = barred for the night. */
+  doorGate?: (doorId: string, opening: boolean) => 'ok' | 'knock';
+  /** Game layer: called when the player knocks on a barred door. */
+  onKnock?: (doorId: string) => void;
+  /** Game layer: runs after every fixed tick (NPCs, animals, needs, clock). */
+  afterTick?: (t: MotorTelemetry) => void;
+  /** Game layer: freeze the player (dialogue, trade, menus). */
+  inputLocked = false;
+
   interact() {
+    if (this.interactHook?.()) return;
     if (this.motor.boat) return this.disembark();
     const boat = this.boatInReach();
     if (boat && (this.motor.t?.state === 'ground' || this.motor.t?.state === 'swim')) {
@@ -181,7 +195,13 @@ export class YardSim {
       const dist = Math.hypot(dx, dz);
       if (dist > 1.6) continue;
       if ((dx * f.x + dz * f.z) / dist < 0.3) continue;
-      d.target = Math.abs(d.target - d.def.openYaw) < 1e-6 ? d.def.closedYaw : d.def.openYaw;
+      const opening = !(Math.abs(d.target - d.def.openYaw) < 1e-6);
+      if (this.doorGate && this.doorGate(d.def.id, opening) === 'knock') {
+        this.events.push(`door:${d.def.id}:knock@${this.motor.tick}`);
+        this.onKnock?.(d.def.id);
+        return;
+      }
+      d.target = opening ? d.def.openYaw : d.def.closedYaw;
       this.events.push(`door:${d.def.id}:${d.target === d.def.openYaw ? 'open' : 'close'}@${this.motor.tick}`);
       return;
     }

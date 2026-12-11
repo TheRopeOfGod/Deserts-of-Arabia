@@ -135,3 +135,21 @@ export const BOAT = {
   minDepth: 0.45, // bed must be at least this far below the surface
   boardReach: 2.6,
 };
+
+/** Riding Ash (phase 5). Speeds per gait (m/s), horse stamina use per second, turn rates. */
+export const HORSE = {
+  gaits: { walk: 1.7, trot: 3.8, canter: 6.6, gallop: 11.0, back: 0.8 },
+  accel: 2.6,
+  brake: 4.0,
+  /** seconds of held Shift before the canter becomes a gallop */
+  gallopAfter: 1.2,
+  staminaUse: { canter: 2.2, gallop: 7.5 },
+  staminaRecover: { walk: 6, trot: 2.5, still: 9 },
+  turnDegAtRest: 110,
+  turnDegAtGallop: 38,
+  bodyRadius: 0.62,
+  bodyCentre: 1.0, // ball held 0.38 m above the hoof plane: walls, fences and rocks stop it; the ground is followed by a probe
+  maxDrop: 1.6, // refuses steeper drops (cliff edges, the river bank)
+  maxSlope: (35 * Math.PI) / 180,
+  maxWade: 0.95,
+};

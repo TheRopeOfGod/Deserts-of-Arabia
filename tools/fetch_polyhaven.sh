@@ -28,3 +28,6 @@ for id in rough_plaster_brick worn_plaster_wall brown_mud_dry mud_cracked_dry_ri
 for id in ceramic_vase_01 ceramic_vase_03 planter_pot_clay WoodenTable_01 folding_wooden_stool; do model $id; done
 curl -s -A "$UA" -o production/06_Textures/HDRI/goegap_2k.hdr "$(curl -s -A "$UA" https://api.polyhaven.com/files/goegap | python3 -c "import json,sys;print(json.load(sys.stdin)['hdri']['2k']['hdr']['url'])")"
 echo done
+# wilderness (phase 5): ridge rock and rocky ground
+tex rock_face_03 1k
+tex rocky_terrain_02 1k

@@ -26,7 +26,17 @@ export interface WaterFixture {
   center: Vec3;
   half: Vec3; // sensor volume; surface at center.y + half.y
 }
-export type Fixture = BoxFixture | HullFixture | WaterFixture;
+/** Terrain heightfield: nx × nz cells of `step` metres centred on `center`; heights column-major (x columns, z rows). */
+export interface HeightfieldFixture {
+  kind: 'heightfield';
+  id: string;
+  center: Vec3;
+  nx: number;
+  nz: number;
+  step: number;
+  heights: Float32Array;
+}
+export type Fixture = BoxFixture | HullFixture | WaterFixture | HeightfieldFixture;
 
 export interface Label {
   text: string;

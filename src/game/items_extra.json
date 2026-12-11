@@ -1,0 +1,14 @@
+[
+  { "id": "fuel", "label": "Tamarisk fuel bundle", "category": "fuel", "empty_mass_kg": 1.2, "properties": { "burn_min": 90 } },
+  { "id": "fodder", "label": "Barley fodder", "category": "horse", "empty_mass_kg": 1.0, "properties": { "nourishment": 30 } },
+  { "id": "mat", "label": "Sleeping mat", "category": "equipment", "empty_mass_kg": 1.4, "properties": { "slot": "tool", "camp": true } },
+  { "id": "bowl", "label": "Cooking bowl", "category": "trade", "empty_mass_kg": 0.5, "properties": {} },
+  { "id": "jar_small", "label": "Small water jar", "category": "trade", "empty_mass_kg": 1.1, "properties": {} },
+  { "id": "reed_bundle", "label": "Bundle of cut reed", "category": "trade", "empty_mass_kg": 2.0, "properties": {} },
+  { "id": "parcel_cloth", "label": "Wrapped cloth parcel", "category": "delivery", "empty_mass_kg": 0.8, "properties": { "unique": false, "trade": false, "drop": false } },
+  { "id": "parcel_jar", "label": "Sealed oil jar (fragile)", "category": "delivery", "empty_mass_kg": 1.5, "properties": { "trade": false, "drop": false, "fragile": true } },
+  { "id": "letter_sealed", "label": "Sealed letter (confidential)", "category": "delivery", "empty_mass_kg": 0, "properties": { "trade": false, "drop": false } },
+  { "id": "purse_coins", "label": "Tied purse of coin (valuable)", "category": "delivery", "empty_mass_kg": 0.3, "properties": { "trade": false, "drop": false, "valuable": true } },
+  { "id": "medicine", "label": "Herb packet (urgent)", "category": "delivery", "empty_mass_kg": 0.1, "properties": { "trade": false, "drop": false } },
+  { "id": "brush", "label": "Grooming brush", "category": "horse", "empty_mass_kg": 0.2, "properties": { "slot": "tool" } }
+]
