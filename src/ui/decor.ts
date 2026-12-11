@@ -13,7 +13,7 @@ const rnd = (seed: number) => {
 };
 const mat = (color: number, rough = 0.9) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: 0 });
 
-export function buildDecor(scene: THREE.Scene, items: Decor[]) {
+export function buildDecor(scene: THREE.Scene, items: Decor[], matMat?: THREE.Material) {
   const trunk = mat(0x6e5a44),
     frond = mat(0x56703f, 0.8),
     reedM = mat(0xb9a76a),
@@ -127,7 +127,7 @@ export function buildDecor(scene: THREE.Scene, items: Decor[]) {
         const tex = weave.clone();
         tex.repeat.set(w / 0.2, dep / 0.2);
         tex.needsUpdate = true;
-        g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), new THREE.MeshStandardMaterial({ color: 0xd9c690, map: tex, roughness: 0.95 })));
+        g.add(new THREE.Mesh(new THREE.BoxGeometry(w, h, dep), matMat ?? new THREE.MeshStandardMaterial({ color: 0xd9c690, map: tex, roughness: 0.95 })));
         break;
       }
       case 'bundle': {

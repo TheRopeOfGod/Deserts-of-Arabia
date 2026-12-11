@@ -38,3 +38,23 @@ Open with `npm run village`, or add `?map=reedbank` to the game URL. The movemen
 - Final art pass: unique mud-brick and timber materials, parapet caps, beams, windows, LOD agreement.
 - Camera tuning for narrow lanes and interiors.
 - The Idris encounter at (67, 59).
+
+## Art pass 1 (2026-12-11, owner: "textures and trees look low budget")
+Visual layer only (`src/ui/reedbankLook.ts`). Collision is still the whitebox, and all tests are unchanged and passing.
+- **Light:**
+  - Poly Haven HDRI *goegap* (a desert with rocky hills) for the sky and image-based light.
+  - The sun direction is taken from the HDRI's sun and raised to 40°.
+  - ACES tone mapping. 4096² shadow map following the player.
+- **Materials:**
+  - Walls: composited cream lime-mud plaster with partial peels to mud brick, faint cracks, dirt at the wall foot and colour drift. World-space UVs and rounded edges.
+  - Roof decks: clay floor scan. Timber: rough_wood. Doors and fences: weathered planks. Mats and shade covers: reed thatch.
+- **Terrain:**
+  - One continuous ground surface (dry mud scan) with damp darkening and a sloped river bank into a reflective animated river.
+  - Worn stony earth along the market lane and the bank path.
+- **Architecture:** roof joists (vigas) through the walls, small framed windows with lattice, door posts and sills, rain spouts, reed-thatch roof shades on the stable, ferry house and guesthouse.
+- **Vegetation (procedural, original):**
+  - Date palms with curved ringed trunks (palm bark scan), leaf-base boots, about 22 arching fronds with a V fold, a dead frond skirt and date bunches.
+  - The forked landmark tree with blossom leaf cards. Groves across the river and beyond the fences.
+  - Instanced reed beds with plumes along the bank, and dry grass at wall feet and field edges.
+- **Props:** Poly Haven clay planters and vases by doorways, plus a table and stools inside.
+- **Look-dev stills:** `DOA_MAP=reedbank python3 -I tests/views.py <prefix> "x,y,z,yaw,camYaw,camPitch;…"`.

@@ -57,6 +57,7 @@ async function boot() {
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
+  ys.attach(renderer);
   const camera = new THREE.PerspectiveCamera(CAMERA.vfovDeg, 16 / 9, 0.05, 200);
   const rig = new CameraRig(sim.yard, sim.motor.collider);
   // Side view for review clips: same sphere-cast spring arm, 5 m, perpendicular to the body heading.
@@ -233,7 +234,8 @@ async function boot() {
       const near = Math.hypot(l.position.x - interp.x, l.position.z - interp.z) < 2.4;
       (l.material as THREE.SpriteMaterial).opacity = near ? 0.25 : 1;
     }
-    ys.sun.position.set(interp.x - 12, 22, interp.z + 9);
+    ys.sun.position.copy(interp).add(ys.sunOffset);
+    ys.update(frameDt);
     ys.sun.target.position.copy(interp);
 
     // Debug overlay
@@ -323,6 +325,12 @@ async function boot() {
     replays: REPLAYS.map((r) => ({ id: r.id, title: r.title, duration: r.segs.reduce((a, s) => a + s.dur, 0) })),
     startReplay,
     stepFrame: (dt: number) => stepFrame(dt),
+    /** capture helper: put Sami at a spot and aim the live camera (yaw/pitch, radians) */
+    pose: (pos: [number, number, number], yaw: number, camYaw: number, camPitch: number) => {
+      sim.teleport(pos, yaw);
+      input.camYaw = camYaw;
+      input.camPitch = camPitch;
+    },
     setView: (v: 'follow' | 'side') => (view = v),
     setCollision: (on: boolean) => (collisionOn = on),
     setOverlay: (on: boolean) => (overlayOn = on),

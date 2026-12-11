@@ -5,6 +5,7 @@ import { CAPSULE } from '../config/movement';
 import { fixtures, labels, ladders, ledges, rockChains, doors as doorDefs, STRIP, type Fixture } from '../simulation/course';
 import { MAP, decor } from '../simulation/reedbank';
 import { buildDecor } from './decor';
+import { ReedbankLook, SUN_DIR } from './reedbankLook';
 import type { YardWorld } from '../simulation/world';
 
 const ROUGH = 0.9; // Material_Notes: plaster roughness 0.9, metalness 0
@@ -109,7 +110,17 @@ export class YardScene {
   probeLine: THREE.Line;
   ledgeMarkers: THREE.Mesh[] = [];
   sun: THREE.DirectionalLight;
+  /** sun position relative to the player (the shadow camera follows the player) */
+  sunOffset = new THREE.Vector3(-12, 22, 9);
+  look?: ReedbankLook;
   labelSprites: THREE.Sprite[] = [];
+
+  attach(renderer: THREE.WebGLRenderer) {
+    this.look?.attach(renderer);
+  }
+  update(dt: number) {
+    this.look?.update(dt);
+  }
 
   constructor(private yard: YardWorld) {
     const s = this.scene;
@@ -140,7 +151,20 @@ export class YardScene {
       return mats.get(key)!;
     };
 
-    for (const f of fixtures as Fixture[]) {
+    if (MAP === 'reedbank') {
+      this.look = new ReedbankLook(s);
+      this.sunOffset = SUN_DIR.clone().multiplyScalar(45);
+      this.sun.color.set(0xfff0d6);
+      this.sun.intensity = 3.2;
+      this.sun.shadow.mapSize.set(4096, 4096);
+      sc.left = sc.bottom = -28;
+      sc.right = sc.top = 28;
+      sc.far = 120;
+      this.sun.shadow.bias = -0.0002;
+      this.sun.shadow.normalBias = 0.03;
+      s.children.filter((c) => (c as THREE.HemisphereLight).isHemisphereLight).forEach((h) => ((h as THREE.HemisphereLight).intensity = 0.25));
+    }
+    for (const f of MAP === 'reedbank' ? [] : (fixtures as Fixture[])) {
       if (f.kind === 'box') {
         if (f.tag === 'boundary') continue; // invisible world edge
         const [hx, hy, hz] = f.half;
@@ -173,7 +197,12 @@ export class YardScene {
     for (const d of doorDefs) {
       const g = new THREE.BoxGeometry(d.thickness, d.height, d.width);
       g.translate(0, d.height / 2, d.width / 2);
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }));
+      const m = new THREE.Mesh(g, this.look ? this.look.mats.plank : new THREE.MeshStandardMaterial({ color: 0x6b4f35, roughness: 0.85 }));
+      if (this.look) {
+        // planks run vertically on the leaf
+        const uv = g.attributes.uv as THREE.BufferAttribute;
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * d.width, uv.getY(i) * d.height);
+      }
       m.castShadow = m.receiveShadow = true;
       this.doorMeshes.push(m);
       s.add(m);
@@ -192,9 +221,8 @@ export class YardScene {
     }
 
     if (MAP === 'reedbank') {
-      buildDecor(s, decor);
-      s.background = new THREE.Color(0xd9dfd8);
-      s.fog = new THREE.Fog(0xd9dfd8, 60, 170);
+      buildDecor(s, decor.filter((d) => d.kind !== 'palm' && d.kind !== 'tree' && d.kind !== 'reeds'), this.look?.mats.thatch);
+      s.fog = new THREE.Fog(0xcdd4d2, 90, 320);
     }
     // Strip markers
     for (const [x, txt] of MAP === 'reedbank' ? [] : [
