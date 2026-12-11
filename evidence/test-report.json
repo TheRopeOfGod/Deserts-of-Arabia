@@ -4,11 +4,11 @@
     "os": "Linux 6.18.44-fc-v1523 x64",
     "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
     "physicsHz": 60,
-    "commit": "b6b8849+dirty",
-    "date": "2026-12-11T05:10:20.332Z"
+    "commit": "973703d+dirty",
+    "date": "2026-12-11T05:30:55.968Z"
   },
   "counts": {
-    "PASS": 73,
+    "PASS": 75,
     "UNVERIFIED": 7
   },
   "results": [
@@ -290,7 +290,7 @@
       "name": "Press into wall head-on for 3 s",
       "status": "PASS",
       "expected": "no penetration, no climb, resolved speed → 0",
-      "observed": "penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.024 m/s",
+      "observed": "penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.020 m/s",
       "replay": "m03_wall_press"
     },
     {
@@ -299,7 +299,7 @@
       "name": "Press into wall at 30° for 3 s (slides into corner)",
       "status": "PASS",
       "expected": "no penetration, no climb, resolved speed → 0",
-      "observed": "penetration 0.0004 m; max rise 0.0031; resolved speed last 1 s ≤ 0.025 m/s",
+      "observed": "penetration 0.0004 m; max rise 0.0020; resolved speed last 1 s ≤ 0.030 m/s",
       "replay": "m03_wall_press_30"
     },
     {
@@ -581,6 +581,22 @@
       "status": "PASS",
       "expected": "leap to lip → hang → on the 2.5 m roof, no penetration",
       "observed": "end (5.19, 2.51, 26.00); penetrating 0; max step 0.110; grab wall→climbing up→on wall→leap to lip→hang→mantle_high"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-corner-out",
+      "name": "Climbing sideways round an outside corner onto the next face",
+      "status": "PASS",
+      "expected": "outside corner seen, no penetration, no snap",
+      "observed": "grab wall→climbing up→climbing sideways→outside corner→climbing sideways; end (40.73, 1.17, -4.17); penetrating 0; max step 0.084"
+    },
+    {
+      "gate": "M06",
+      "id": "M06-walljump",
+      "name": "Alley: Space+S leaps to the wall behind; sideways into the end wall takes the inside corner",
+      "status": "PASS",
+      "expected": "wall jump back → inside corner, no penetration",
+      "observed": "grab wall→climbing up→wall jump back→on wall→climbing sideways→inside corner→climbing sideways; end (43.68, 1.14, 10.86); penetrating 0; max step 0.087"
     },
     {
       "gate": "M06",

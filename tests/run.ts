@@ -558,6 +558,29 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
     const hung = ev.acts.includes('leap to lip') && ev.acts.includes('hang');
     rec('M06', 'M06-eave', 'Under an overhang: Space leaps out to the eave lip, hangs, W pulls onto the roof', hung && Math.abs(ev.end[1] - 2.5 - CAPSULE.skin) < 0.05 && ev.pen === 0 && ev.maxStep <= 0.12, 'leap to lip → hang → on the 2.5 m roof, no penetration', `end (${ev.end.map((x) => f(x, 2)).join(', ')}); penetrating ${ev.pen}; max step ${f(ev.maxStep)}; ${ev.acts.join('→')}`);
   }
+  {
+    // Outside corner: climb the corner block's west face, hold D (right) → swing round onto the north/south face.
+    const oc = go([37.5, 0, -6], 360, (i) => ({ moveZ: i < 60 ? 1 : i < 100 ? 1 : 0, moveX: i >= 100 ? 1 : 0, gait: i < 60 ? 'sprint' : 'walk' }));
+    rec('M06', 'M06-corner-out', 'Climbing sideways round an outside corner onto the next face', oc.acts.includes('outside corner') && oc.pen === 0 && oc.maxStep <= 0.12, 'outside corner seen, no penetration, no snap', `${oc.acts.join('→')}; end (${oc.end.map((x) => f(x, 2)).join(', ')}); penetrating ${oc.pen}; max step ${f(oc.maxStep)}`);
+    // Alley: face wall A (south), climb, Space+S → wall B; then D toward the east end → inside corner onto the end wall.
+    const W = (i: number) => i;
+    const al = (() => {
+      const sim = new YardSim([40, 0, 11.3], Math.PI);
+      let pen = 0, maxStep = 0, prev = { ...sim.motor.sole };
+      const acts: string[] = [];
+      for (let i = 0; i < 520; i++) {
+        const sc: Partial<Intent> = i < 50 ? { moveZ: 1, gait: 'sprint', camYaw: Math.PI } : i < 90 ? { moveZ: 1, gait: 'walk', camYaw: Math.PI } : i < 96 ? { moveZ: -1, jump: true, camYaw: Math.PI } : i < 140 ? { camYaw: Math.PI } : { moveX: -1, gait: 'walk', camYaw: Math.PI };
+        const t = sim.tick(it(sc));
+        if (sim.traversal.penetrating()) pen++;
+        if (i > 2) maxStep = Math.max(maxStep, Math.hypot(t.sole[0] - prev.x, t.sole[1] - prev.y, t.sole[2] - prev.z));
+        prev = { ...sim.motor.sole };
+        if (t.action && acts[acts.length - 1] !== t.action) acts.push(t.action);
+      }
+      void W;
+      return { acts, pen, maxStep, end: [...sim.t.sole] };
+    })();
+    rec('M06', 'M06-walljump', 'Alley: Space+S leaps to the wall behind; sideways into the end wall takes the inside corner', al.acts.includes('wall jump back') && al.acts.includes('inside corner') && al.pen === 0 && al.maxStep <= 0.12, 'wall jump back → inside corner, no penetration', `${al.acts.join('→')}; end (${al.end.map((x) => f(x, 2)).join(', ')}); penetrating ${al.pen}; max step ${f(al.maxStep)}`);
+  }
   rec('M06', 'M06-over', 'Thin 3 m wall (0.4 m): climbs up and over, lands on the far side', tw.end[0] > 18.4 && Math.abs(tw.end[1] - CAPSULE.skin) < 0.03 && tw.pen === 0, 'ends on the ground beyond the wall', `end (${tw.end.map((x) => f(x, 2)).join(', ')}); penetrating ${tw.pen}; ${tw.acts.join('→')}`);
 }
 {

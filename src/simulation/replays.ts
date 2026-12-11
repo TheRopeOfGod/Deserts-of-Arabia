@@ -1,4 +1,4 @@
-import { CLIMB_X, CRAWL_GAP, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
+import { ALLEY, CLIMB_X, CORNER_BLOCK, CRAWL_GAP, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
 import type { Replay } from './replay';
 
 const E = Math.PI / 2; // facing / camera yaw toward +X
@@ -346,6 +346,32 @@ REPLAYS.push({
       { dur: 0.05, parry: true, note: 'left click: parry' },
       idle(0.9),
       { dur: 0.05, parry: true, note: 'left click: parry' },
+      idle(1.0),
+    ],
+  });
+}
+
+// Corners and wall jumps (owner request 2026-12-11)
+{
+  const N = Math.PI; // facing −Z
+  REPLAYS.push({
+    id: 'corner_jump_showcase',
+    title: 'Sami: climb round outside corners, side leap, jump across an alley, inside corner',
+    start: { pos: [CORNER_BLOCK.x - CORNER_BLOCK.half - 1.4, 0, CORNER_BLOCK.z], yaw: E },
+    camYaw: E,
+    camPitch: 0.2,
+    segs: [
+      { dur: 0.8, move: [0, 1], gait: 'sprint', note: 'Shift+W: grab the corner block' },
+      { dur: 0.7, move: [0, 1], gait: 'walk', note: 'W: climb' },
+      { dur: 2.6, move: [1, 0], gait: 'walk', note: 'D: sideways, round the outside corner' },
+      { dur: 0.05, move: [1, 0], jump: true, note: 'Space+D: leap sideways' },
+      idle(0.8),
+      { dur: 0.1, teleport: { pos: [40, 0, (ALLEY.zA + ALLEY.zB) / 2], yaw: N }, camYaw: N },
+      { dur: 0.7, move: [0, 1], gait: 'sprint', note: 'Shift+W: grab the alley wall' },
+      { dur: 0.6, move: [0, 1], gait: 'walk', note: 'W: climb' },
+      { dur: 0.08, move: [0, -1], jump: true, note: 'Space+S: jump to the wall behind' },
+      idle(0.8, { camYaw: 0 + deg(-25), camPitch: 0.1 }),
+      { dur: 4.6, move: [-1, 0], gait: 'walk', note: 'A: along to the end wall — inside corner', camYaw: -deg(60) },
       idle(1.0),
     ],
   });

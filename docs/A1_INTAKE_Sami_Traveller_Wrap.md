@@ -151,3 +151,16 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
   - Clips: Quaternius Slide_Start / Slide_Loop / Slide_Exit.
 - **Dodge:** 6.2 → 2.2 m/s over 0.55 s, crouch capsule, Quaternius Roll. Parry clip: Quaternius Sword_Block as an unarmed guard.
 - **Tests:** M02-slide, M01-dodge, M01-parry. 73 pass · 0 fail · 7 unverified.
+
+### Seventh round (2026-12-11): turn corners and jump between walls while climbing
+- **Outside corner:**
+  - Climbing sideways, the face ahead ends. A ray from beyond the edge, behind the old face plane, finds the side face.
+  - He swings round via a point just outside the edge (0.4 s, swept) and keeps climbing on the new face.
+- **Inside corner:** a climbable wall within 0.1 m of the capsule in the travel direction (normal at more than 60° to the current one) → step onto it (0.28 s).
+- **Wall jumps:**
+  - Space+A/D: leap sideways to another wall within 3.2 m facing back. Otherwise, hop 1.1 (or 0.8) m further along the same face.
+  - Space+S: jump back across to a wall behind (up to 3.2 m), landing 0.15 m higher. Arced, swept path.
+  - The climb rig stays on through all of these.
+- **Fixtures:** corner block 3 × 3 × 3.4 m at (40, −6); alley of two 4 m walls 2.2 m apart with a closed east end at z 10.2–12.4.
+- **Tests:** M06-corner-out, M06-walljump. 75 pass · 0 fail · 7 unverified.
+- **Known:** in a 2.2 m alley the follow camera has little room and comes very close. Camera tuning for narrow lanes goes into the village phase.

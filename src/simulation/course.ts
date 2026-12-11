@@ -231,6 +231,18 @@ box(ANGLED.id, ANGLED.center, [0.4, 1.0, 1.4], 'roof', PLASTER, ANGLED.rotY);
   label('ANGLED EDGE 2.00 m', [CLIMB_X - 0.5, 2.6, 12], '50° to approach: refused');
 }
 
+// ── Corner & wall-jump fixtures (owner request 2026-12-11) ─────────────────────
+// Corner block 3 × 3 × 3.4 m: climb a face, keep going sideways and swing round the outside corners.
+export const CORNER_BLOCK = { x: 40, z: -6, half: 1.5, h: 3.4 };
+box('corner_block', [CORNER_BLOCK.x, CORNER_BLOCK.h / 2, CORNER_BLOCK.z], [CORNER_BLOCK.half, CORNER_BLOCK.h / 2, CORNER_BLOCK.half], 'wall');
+label('CORNER BLOCK 3.4 m', [CORNER_BLOCK.x - 2.2, 4.0, CORNER_BLOCK.z], 'climb sideways round the corners');
+// Alley: two 4 m walls 2.2 m apart, closed at the east end — Space+S jumps across, inside corners at the end.
+export const ALLEY = { x0: 38, x1: 44, zA: 10.2, zB: 12.4, h: 4 };
+box('alley_a', [41, 2, 10], [3, 2, 0.2], 'wall');
+box('alley_b', [41, 2, 12.6], [3, 2, 0.2], 'wall');
+box('alley_end', [44.2, 2, 11.3], [0.2, 2, 1.5], 'wall');
+label('ALLEY 2.2 m', [37.5, 4.6, 11.3], 'Space+S: jump to the wall behind · A/D into the end wall: inside corner');
+
 // Low vault rail (0.75 m) — vault action needs authored curve; fixture only.
 box('rail_vault_075', [CLIMB_X + 0.125, 0.375, -8], [0.125, 0.375, 1.5], 'rail', 0x9c8c74);
 label('RAIL 0.75 m', [CLIMB_X - 0.4, 1.3, -8], 'Space while running: vault (provisional)');

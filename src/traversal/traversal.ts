@@ -416,6 +416,79 @@ export class Traversal {
     };
   }
 
+  private horiz(n: { x: number; z: number }) {
+    const l = Math.hypot(n.x, n.z) || 1;
+    return { x: n.x / l, z: n.z / l };
+  }
+
+  /** Start a short move onto a (possibly different) wall face, ending in the wall-climb state facing it. */
+  private toFace(cur: Pt, path: Pt[], n: { x: number; z: number }, owner: string | null, dur: number, label: string) {
+    for (let i = 1; i < path.length; i++) if (this.sweep(path[i - 1], path[i], false)) return null;
+    if (this.overlaps(path[path.length - 1], false)) return null;
+    const weights = path.slice(1).map(() => 1 / (path.length - 1));
+    return (it: Intent) => {
+      this.start({ kind: 'reach', dur, path, weights, anchorId: owner, lipY: 0, n, hands: null, hangSole: null, label });
+      (this.action as Action & { toWall?: boolean }).toWall = true;
+      return this.advance(it, false, false);
+    };
+  }
+
+  /**
+   * Climbing sideways into a corner. Inside corner: a wall ahead in the travel direction → step onto it.
+   * Outside corner: this face ends → swing around the edge onto the side face.
+   */
+  private wallCorner(cur: Pt, n: { x: number; z: number }, sd: { x: number; z: number }) {
+    const off = CAPSULE.radius + CAPSULE.skin + PATHS.wallGap;
+    const inner = this.wallProbe(cur, sd, 1.2, CAPSULE.radius + 0.1);
+    if (this.climbableWall(inner)) {
+      const n2 = this.horiz(inner!.n);
+      if (n2.x * n.x + n2.z * n.z < 0.5) {
+        const pos = { x: cur.x + sd.x * (inner!.dist - off), y: cur.y, z: cur.z + sd.z * (inner!.dist - off) };
+        return this.toFace(cur, [cur, pos], n2, inner!.owner, 0.28, 'inside corner');
+      }
+    }
+    const ahead = this.wallProbe({ x: cur.x + sd.x * 0.3, y: cur.y, z: cur.z + sd.z * 0.3 }, { x: -n.x, z: -n.z }, 1.2, CAPSULE.radius + 0.4);
+    if (this.climbableWall(ahead)) return null; // the face continues
+    // look back at the side face from beyond the edge, behind the old face plane
+    const o = { x: cur.x + sd.x * (CAPSULE.radius + 0.5) - n.x * (off + 0.3), y: cur.y, z: cur.z + sd.z * (CAPSULE.radius + 0.5) - n.z * (off + 0.3) };
+    const side = this.wallProbe(o, { x: -sd.x, z: -sd.z }, 1.2, 1.2);
+    if (!this.climbableWall(side)) return null;
+    const n2 = this.horiz(side!.n);
+    if (n2.x * sd.x + n2.z * sd.z < 0.5) return null;
+    const pos = { x: side!.p.x + n2.x * off, y: cur.y, z: side!.p.z + n2.z * off };
+    const mid = { x: cur.x + sd.x * (CAPSULE.radius + 0.4), y: cur.y, z: cur.z + sd.z * (CAPSULE.radius + 0.4) };
+    return this.toFace(cur, [cur, mid, pos], n2, side!.owner, 0.4, 'outside corner');
+  }
+
+  /** Leap from the wall: sideways to another wall or further along this one, or back across to a wall behind. */
+  private wallJump(cur: Pt, n: { x: number; z: number }, mode: 'left' | 'right' | 'back') {
+    const off = CAPSULE.radius + CAPSULE.skin + PATHS.wallGap;
+    const right = { x: n.z, z: -n.x }; // character's right when facing the wall
+    const d = mode === 'back' ? n : mode === 'right' ? right : { x: -right.x, z: -right.z };
+    const hit = this.wallProbe(cur, d, 1.2, 3.2);
+    if (this.climbableWall(hit)) {
+      const n2 = this.horiz(hit!.n);
+      if (n2.x * d.x + n2.z * d.z < -0.5 && hit!.dist > off + 0.25) {
+        const pos = { x: hit!.p.x + n2.x * off, y: cur.y + 0.15, z: hit!.p.z + n2.z * off };
+        const mid = { x: (cur.x + pos.x) / 2, y: cur.y + 0.4, z: (cur.z + pos.z) / 2 };
+        const j = this.toFace(cur, [cur, mid, pos], n2, hit!.owner, mode === 'back' ? 0.5 : 0.4, mode === 'back' ? 'wall jump back' : 'wall jump');
+        if (j) return j;
+      }
+    }
+    if (mode === 'back') return null;
+    // nothing to the side: hop further along this same face
+    for (const dist of [1.1, 0.8]) {
+      const tgt = { x: cur.x + d.x * dist, y: cur.y + 0.1, z: cur.z + d.z * dist };
+      const face = this.wallProbe(tgt, { x: -n.x, z: -n.z }, 1.2, CAPSULE.radius + 0.4);
+      if (!this.climbableWall(face)) continue;
+      const pos = { x: face!.p.x + n.x * off, y: tgt.y, z: face!.p.z + n.z * off };
+      const mid = { x: (cur.x + pos.x) / 2 + n.x * 0.05, y: cur.y + 0.3, z: (cur.z + pos.z) / 2 + n.z * 0.05 };
+      const j = this.toFace(cur, [cur, mid, pos], n, face!.owner, 0.35, 'side leap');
+      if (j) return j;
+    }
+    return null;
+  }
+
   /** Called after a locomotion tick: airborne catch. */
   post(t: MotorTelemetry) {
     if (!this.action && t.state === 'air') this.tryCatch(t);
@@ -511,6 +584,11 @@ export class Traversal {
       const headNow = this.wallProbe(cur, { x: -a.n.x, z: -a.n.z }, 1.95, CAPSULE.radius + 0.45);
       const atTop = !headNow || !this.climbableWall(headNow);
       // Space under an overhang (eave, roof edge): leap up and out to catch a lip behind/above, then hang.
+      if (jumpEdge && (Math.abs(it.moveX) > 0.5 || it.moveZ < -0.5)) {
+        // Space + A/D: leap sideways (to the next wall, or further along this one) · Space + S: leap back to a wall behind
+        const wj = this.wallJump(cur, a.n, it.moveZ < -0.5 ? 'back' : it.moveX > 0 ? 'right' : 'left');
+        if (wj) return wj(it);
+      }
       if (jumpEdge) {
         const leap = this.leapToLip(cur, a.n);
         if (leap) return leap(it);
@@ -547,6 +625,10 @@ export class Traversal {
           if (top) return top;
           if (!this.lastEvent.startsWith('no way up')) this.lastEvent = 'no way up here (overhang or no room on top): move sideways or C to let go';
         }
+      }
+      if (Math.abs(side) > 1e-6 && !jumpEdge) {
+        const corner = this.wallCorner(cur, a.n, { x: tan.x * Math.sign(side), z: tan.z * Math.sign(side) });
+        if (corner) return corner(it);
       }
       let next: Pt = { x: anchor.x + tan.x * side, y: cur.y + up, z: anchor.z + tan.z * side };
       if (it.moveZ < 0 && next.y <= this.groundBelow(cur) + CAPSULE.skin) {

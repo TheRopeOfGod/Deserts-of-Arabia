@@ -107,7 +107,7 @@ export class SamiAvatar {
     this.prevYaw = yaw;
     if (dt > 0) this.vel.subVectors(this.group.position, this.prevPos).divideScalar(dt);
     this.prevPos.copy(this.group.position);
-    const climbing = t.state === 'wallclimb' || (t.state === 'reach' && !!t.action && (t.action.startsWith('grab wall') || t.action === 'climb leap'));
+    const climbing = t.state === 'wallclimb' || (t.state === 'reach' && !!t.action && (t.action.startsWith('grab wall') || ['climb leap', 'inside corner', 'outside corner', 'wall jump', 'wall jump back', 'side leap'].includes(t.action)));
     this.yawRate = dt > 0 ? this.yawRate * 0.7 + (dyaw / dt) * 0.3 : this.yawRate;
 
     // events

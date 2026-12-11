@@ -1,8 +1,8 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `b6b8849+dirty` · 2026-12-11T05:10:20.332Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `973703d+dirty` · 2026-12-11T05:30:55.968Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
 
-**73 pass · 0 fail · 7 unverified**
+**75 pass · 0 fail · 7 unverified**
 
 | Gate | ID | Test | Status | Expected | Observed | Replay |
 |---|---|---|---|---|---|---|
@@ -37,8 +37,8 @@ Commit `b6b8849+dirty` · 2026-12-11T05:10:20.332Z · Node v22.23.5 · Linux 6.1
 | M03 | M03-stair | Marked stair: 4 × 0.28 m risers, 0.20 m tread | PASS | reaches 1.12 m, walks back down | top 1.121 m, end y -0.000 | m03_stair_narrow |
 | M03 | M03-ramp-climb | 30° climbable; 44° and 52° not climbable | PASS | 30° reaches 2.0 m; 44°/52° gain < 0.10 m | 30° 2.003; 44° 0.011; 52° 0.009 | m03_ramp_30_climb |
 | M03 | M03-ramp-stand | Stand still: 30° stable, 44° stable (no slide below 48°), 52° slides | PASS | 30°/44° drift < 0.02 m; 52° slides down | 30° drift 0.0104; 44° drift 0.0119; 52° descended 1.029 m | m03_ramp_52_stand |
-| M03 | M03-wall_press | Press into wall head-on for 3 s | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.024 m/s | m03_wall_press |
-| M03 | M03-wall_press_30 | Press into wall at 30° for 3 s (slides into corner) | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0004 m; max rise 0.0031; resolved speed last 1 s ≤ 0.025 m/s | m03_wall_press_30 |
+| M03 | M03-wall_press | Press into wall head-on for 3 s | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0003 m; max rise 0.0024; resolved speed last 1 s ≤ 0.020 m/s | m03_wall_press |
+| M03 | M03-wall_press_30 | Press into wall at 30° for 3 s (slides into corner) | PASS | no penetration, no climb, resolved speed → 0 | penetration 0.0004 m; max rise 0.0020; resolved speed last 1 s ≤ 0.030 m/s | m03_wall_press_30 |
 | M04 | M04-wall | Camera wall: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.434 m (hit wall_press); LOS blocked=false; eye inside=false |  |
 | M04 | M04-corner | Camera corner: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.476 m (hit wall_press); LOS blocked=false; eye inside=false |  |
 | M04 | M04-eave | Camera eave: retract same frame, no view through geometry | PASS | arm < 3.1 on first frame; clear line pivot→eye; eye not inside geometry | arm 0.367 m (hit eave_house); LOS blocked=false; eye inside=false |  |
@@ -74,6 +74,8 @@ Commit `b6b8849+dirty` · 2026-12-11T05:10:20.332Z · Node v22.23.5 · Linux 6.1
 | M06 | M06-sw-letgo | C lets go of the wall (0.5 s no re-grab); open ground sprint never climbs | PASS | falls off wall; open ground: no climb | after C: air→ground→reach→wallclimb; open ground states air→ground |  |
 | M06 | M06-leap | Space on the wall: leaps up, then pulls up at the top (3.40 m wall, Space only after grabbing) | PASS | ≥2 leaps, ends standing on top, no penetration, no single-tick jump | 2 leaps; end y 3.415; max step 0.098; penetrating 0 |  |
 | M06 | M06-eave | Under an overhang: Space leaps out to the eave lip, hangs, W pulls onto the roof | PASS | leap to lip → hang → on the 2.5 m roof, no penetration | end (5.19, 2.51, 26.00); penetrating 0; max step 0.110; grab wall→climbing up→on wall→leap to lip→hang→mantle_high |  |
+| M06 | M06-corner-out | Climbing sideways round an outside corner onto the next face | PASS | outside corner seen, no penetration, no snap | grab wall→climbing up→climbing sideways→outside corner→climbing sideways; end (40.73, 1.17, -4.17); penetrating 0; max step 0.084 |  |
+| M06 | M06-walljump | Alley: Space+S leaps to the wall behind; sideways into the end wall takes the inside corner | PASS | wall jump back → inside corner, no penetration | grab wall→climbing up→wall jump back→on wall→climbing sideways→inside corner→climbing sideways; end (43.68, 1.14, 10.86); penetrating 0; max step 0.087 |  |
 | M06 | M06-over | Thin 3 m wall (0.4 m): climbs up and over, lands on the far side | PASS | ends on the ground beyond the wall | end (19.29, 0.01, -1.00); penetrating 0; grab wall→climbing up→climb over |  |
 | M02 | M02-crawl | Crawl gap 0.85 m: Z crawls through, crouch is refused at the entrance | PASS | crawl exits beyond x 8.3; crouch stops before x 3.0 | crawl end x 15.220; crouch end x 2.705; penetrating 0 |  |
 | M02 | M02-crawl-refuse | Release crawl under the 0.85 m gap: stays crawling until clear | PASS | still crawling, no overlap | x 6.232; crawling true |  |
