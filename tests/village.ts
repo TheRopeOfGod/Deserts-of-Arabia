@@ -158,6 +158,23 @@ for (const b of VILLAGE.buildings) {
   rec('BOAT-row', boarded && sim.thefts.length === 1 && rowed > 20 && maxSpeed > 5.5 && minDepthOK && landed,
     `boarded ${boarded}; theft ${sim.thefts.map((t) => t.boat + ' from ' + t.owner).join(',')}; rowed ${rowed.toFixed(1)} m east; top speed ${maxSpeed.toFixed(2)} m/s; afloat ${minDepthOK}; stopped at bank z ${atBankZ.toFixed(2)} (edge ${edgeHere.toFixed(2)}); ashore ${landed} at (${sim.t.sole.map((v) => v.toFixed(2)).join(', ')})`);
 }
+// ── roof shade frames: jump from the roof, catch the edge, pull up, stand on the reed cover ──
+{
+  const { pergolaOf } = await import('../src/simulation/reedbank');
+  for (const id of ['stable', 'inn', 'house']) {
+    const p = pergolaOf(VILLAGE.buildings.find((b: { id: string }) => b.id === id)!)!;
+    const sim = new YardSim([p.x, p.y, p.z + (p.d + 0.4) / 2 + 0.9], Math.PI);
+    const states = new Set<string>();
+    for (let i = 0; i < 20; i++) sim.tick(neutralIntent(Math.PI, 0.25));
+    for (let i = 0; i < 30; i++) { const it = neutralIntent(Math.PI, 0.25); it.moveZ = 1; it.gait = 'walk'; sim.tick(it); }
+    for (let i = 0; i < 70; i++) { const it = neutralIntent(Math.PI, 0.25); it.moveZ = 1; it.jump = i < 2; states.add(sim.tick(it).state); }
+    for (let i = 0; i < 40; i++) states.add(sim.tick(neutralIntent(Math.PI, 0.25)).state);
+    const topY = p.y + p.h + 0.125;
+    const on = sim.t.state === 'ground' && Math.abs(sim.t.sole[1] - topY) < 0.05;
+    rec(`PERGOLA-${id}`, on && states.has('hang'), `${[...states].join('→')}; ends at y ${sim.t.sole[1].toFixed(2)} (cover top ${topY.toFixed(2)})`);
+  }
+}
+
 // ── paddle never cuts the hull: every point of shaft + blade below the gunwale lies outside the hull wall ──
 {
   const { paddlePose, PADDLE_HULL } = await import('../src/ui/boats');

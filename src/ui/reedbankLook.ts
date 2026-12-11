@@ -10,7 +10,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
 import { fixtures, type Fixture } from '../simulation/course';
 import { Water } from 'three/examples/jsm/objects/Water.js';
-import { VILLAGE, decor, riverEdgeZ, RIVER, type Decor } from '../simulation/reedbank';
+import { VILLAGE, decor, riverEdgeZ, RIVER, pergolaOf, type Decor } from '../simulation/reedbank';
 import hdrUrl from '../../production/06_Textures/HDRI/goegap_2k.hdr?url';
 import wallA from '../../production/06_Textures/Reedbank/wall_albedo_2k.jpg?url';
 import wallN from '../../production/06_Textures/Reedbank/wall_normal_2k.jpg?url';
@@ -391,12 +391,9 @@ export class ReedbankLook {
         add(sp, wood);
       }
       // roof shade frame (pergola) with reed thatch, on roofs off the walking route
-      if (b.id === 'inn' || b.id === 'house' || b.id === 'stable') {
-        const px = b.x + b.width * 0.62,
-          pz = b.z + b.depth * 0.45,
-          w = 3.4,
-          d = 2.6,
-          h = 2.1;
+      const pg = pergolaOf(b);
+      if (pg) {
+        const { x: px, z: pz, w, d, h } = pg;
         for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
           const pole = new THREE.CylinderGeometry(0.06, 0.07, h, 7);
           pole.translate(px + (ox * w) / 2, b.roof_y + h / 2, pz + (oz * d) / 2);

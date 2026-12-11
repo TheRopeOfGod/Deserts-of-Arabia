@@ -2,10 +2,10 @@
   "env": {
     "node": "v22.23.5",
     "os": "Linux 6.18.44-fc-v1523 x64",
-    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
     "physicsHz": 60,
-    "commit": "8539350+dirty",
-    "date": "2026-12-11T09:04:47.352Z"
+    "commit": "b54053f+dirty",
+    "date": "2026-12-11T11:46:08.254Z"
   },
   "counts": {
     "PASS": 77,

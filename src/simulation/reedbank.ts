@@ -65,6 +65,33 @@ export function riverEdgeZ(x: number): number {
 
 export const RIVER = { surface: -0.3, bed: -2.0 };
 
+/** Roof shade frame (pergola) on the inn, house and stable roofs. Shared by the collision here and the look. */
+export function pergolaOf(b: { id: string; x: number; z: number; width: number; depth: number; roof_y: number }) {
+  if (b.id !== 'inn' && b.id !== 'house' && b.id !== 'stable') return null;
+  return { x: b.x + b.width * 0.62, z: b.z + b.depth * 0.45, w: 3.4, d: 2.6, h: 2.1, y: b.roof_y };
+}
+
+/**
+ * The pergola is a real frame: four poles, and a slatted reed cover strong enough to stand on. Its four edges
+ * are lips, so from the roof you jump, catch the edge and pull up on top, like the eave lip in the yard.
+ */
+function pergola(b: Building) {
+  const p = pergolaOf(b);
+  if (!p) return;
+  const id = `${b.id}_pergola`;
+  for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const)
+    box(`${id}_pole_${ox}_${oz}`, [p.x + (ox * p.w) / 2, p.y + p.h / 2, p.z + (oz * p.d) / 2], [0.07, p.h / 2, 0.07], 'blocker', TIMBER);
+  const hw = (p.w + 0.5) / 2,
+    hd = (p.d + 0.4) / 2,
+    top = p.y + p.h + 0.125;
+  box(`${id}_cover`, [p.x, top - 0.06, p.z], [hw, 0.06, hd], 'roof', REED);
+  const c = (sx: number, sz: number): Vec3 => [p.x + sx * hw, top, p.z + sz * hd];
+  ledges.push({ id: `${id}_lip_n`, a: c(-1, -1), b: c(1, -1), topNormal: [0, 1, 0], owner: `${id}_cover`, handSeparation: 0.4 });
+  ledges.push({ id: `${id}_lip_s`, a: c(-1, 1), b: c(1, 1), topNormal: [0, 1, 0], owner: `${id}_cover`, handSeparation: 0.4 });
+  ledges.push({ id: `${id}_lip_w`, a: c(-1, -1), b: c(-1, 1), topNormal: [0, 1, 0], owner: `${id}_cover`, handSeparation: 0.4 });
+  ledges.push({ id: `${id}_lip_e`, a: c(1, -1), b: c(1, 1), topNormal: [0, 1, 0], owner: `${id}_cover`, handSeparation: 0.4 });
+}
+
 function building(b: Building) {
   const { id, x, z, width: w, depth: d, roof_y: H } = b;
   const x1 = x + w,
@@ -86,6 +113,7 @@ function building(b: Building) {
   box(`${id}_roof`, [x + w / 2, H - SLAB / 2, z + d / 2], [w / 2, SLAB / 2, d / 2], 'roof', MUD_DARK);
   // hinged door leaf, swinging inward; the public doorway never locks
   doors.push({ id: `door_${id}`, hinge: [dl, 0, z1 - t], width: DOOR_W - 0.03, height: DOOR_H - 0.03, thickness: 0.06, closedYaw: deg(90), openYaw: deg(190) });
+  pergola(b);
   return { x, z, x1, z1, H };
 }
 
