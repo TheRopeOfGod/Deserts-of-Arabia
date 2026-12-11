@@ -165,14 +165,14 @@ export const TUNNEL = { x0: 3, x1: 8, z: -15, underside: 1.4, halfWidth: 0.8 };
 box('tunnel_roof', [5.5, TUNNEL.underside + 0.15, -15], [2.5, 0.15, 1.1], 'ceiling');
 box('tunnel_wall_n', [5.5, 0.85, -15 + 1.0], [2.5, 0.85, 0.2], 'wall');
 box('tunnel_wall_s', [5.5, 0.85, -15 - 1.0], [2.5, 0.85, 0.2], 'wall');
-label('LOW CEILING 1.40 m', [3, 2.1, -15], 'crouch C · stand must be refused inside');
+label('LOW CEILING 1.40 m', [3, 2.1, -15], 'tap Ctrl to crouch · stand must be refused inside');
 
-// ── Crawl gap (underside 0.85 m: crawl 0.72 fits, crouch 1.16 does not) ─────
+// ── Crawl gap (underside 0.85 m: prone 0.57 / slide fit, crouch 1.16 does not) ─
 export const CRAWL_GAP = { x0: 3, x1: 8, z: -25, underside: 0.85, halfWidth: 0.8 };
 box('crawl_roof', [5.5, CRAWL_GAP.underside + 0.15, -25], [2.5, 0.15, 1.1], 'ceiling');
 box('crawl_wall_n', [5.5, 0.5, -25 + 1.0], [2.5, 0.5, 0.2], 'wall');
 box('crawl_wall_s', [5.5, 0.5, -25 - 1.0], [2.5, 0.5, 0.2], 'wall');
-label('CRAWL GAP 0.85 m', [3, 1.6, -25], 'Z to crawl · crouch must be refused inside');
+label('CRAWL GAP 0.85 m', [3, 1.6, -25], 'hold Ctrl: prone · or slide in (Shift+W, Ctrl)');
 
 // ── Door in a wall, lintel 1.95 m, hinged leaf ──────────────────────────────
 export const DOOR_WALL_X = 5;
@@ -239,7 +239,7 @@ label('RAIL 0.75 m', [CLIMB_X - 0.4, 1.3, -8], 'Space while running: vault (prov
 box('ladder_wall', [CLIMB_X + 1.5, 2, -12], [1.5, 2, 1.2], 'wall');
 box('ladder', [CLIMB_X - 0.06, 2.0, -12], [0.06, 2.0, 0.3], 'ladder', 0x6b4f35);
 ladders.push({ id: 'ladder_main', bottom: [CLIMB_X - 0.12, 0, -12], top: [CLIMB_X - 0.12, 4, -12], rungSpacing: 0.3, faceNormal: [-1, 0, 0], owner: 'ladder' });
-label('LADDER 4 m · rungs 0.30', [CLIMB_X - 0.4, 4.5, -12], 'Space to grab · W/S · C let go');
+label('LADDER 4 m · rungs 0.30', [CLIMB_X - 0.4, 4.5, -12], 'Space to grab · W/S · Ctrl let go');
 
 // Rough tagged rock with an authored hold chain.
 box('rock_a', [CLIMB_X + 1.0, 1.0, -16], [1.0, 1.0, 1.3], 'rock', ROCK, deg(8));

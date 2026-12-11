@@ -7,10 +7,11 @@ import samiUrl from '../../production/02_Characters/Sami_Game/Sami_game.glb?url'
 import clipMeta from '../../production/02_Characters/Sami_Game/clips.json';
 import type { MotorTelemetry } from '../motor/motor';
 import { ClimbRig, type SurfaceProbe } from './climbRig';
+import { ProneRig } from './proneRig';
 
 type Meta = Record<string, { duration: number; loop: boolean; speed_mps?: number; climb_speed_mps?: number }>;
 const META = clipMeta as unknown as Meta;
-const ONE_SHOT = new Set(['jump_takeoff', 'land_soft', 'land_hard', 'roll', 'ledge_reach', 'mantle_low', 'mantle_high', 'vault', 'drop', 'pivot_l', 'pivot_r', 'rise', 'fall']);
+const ONE_SHOT = new Set(['parry', 'slide_start', 'slide_exit', 'jump_takeoff', 'land_soft', 'land_hard', 'roll', 'ledge_reach', 'mantle_low', 'mantle_high', 'vault', 'drop', 'pivot_l', 'pivot_r', 'rise', 'fall']);
 
 export class SamiAvatar {
   group = new THREE.Group();
@@ -26,6 +27,8 @@ export class SamiAvatar {
   private lastState = '';
   onError?: (e: unknown) => void;
   climb?: ClimbRig;
+  prone?: ProneRig;
+  private wasSliding = false;
   private probe: SurfaceProbe | null = null;
   private prevPos = new THREE.Vector3();
   private vel = new THREE.Vector3();
@@ -52,6 +55,7 @@ export class SamiAvatar {
           this.actions.set(c.name, a);
         }
         this.climb = new ClimbRig(g.scene, this.probe);
+        this.prone = new ProneRig(g.scene, this.probe);
         this.play('idle', 1, 0);
         this.ready = true;
       },
@@ -64,6 +68,7 @@ export class SamiAvatar {
   setSurfaceProbe(p: SurfaceProbe) {
     this.probe = p;
     this.climb?.setProbe(p);
+    this.prone?.setProbe(p);
   }
 
   get clipNames() {
@@ -116,10 +121,18 @@ export class SamiAvatar {
       }
       this.lastState = t.state;
     }
-    if (t.jumpedThisTick) this.oneShot('jump_takeoff', 0.12); // push-off, then the tuck (rise)
-    if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach' || (t.state === 'air' && this.overlay.name === 'jump_takeoff'))) {
+    if (t.jumpedThisTick && !t.dodging) this.oneShot('jump_takeoff', 0.12); // push-off, then the tuck (rise)
+    // slide: drop in, hold the slide, and get up (or stay flat) at the end
+    if (t.sliding && !this.wasSliding) this.oneShot('slide_start', 0.25);
+    if (!t.sliding && this.wasSliding && !t.crawling) this.oneShot('slide_exit', 0.3);
+    this.wasSliding = !!t.sliding;
+    if (t.dodging && this.overlay?.name !== 'roll') this.oneShot('roll', 0.55);
+    if (t.parry && this.overlay?.name !== 'parry' && !this.overlay) this.oneShot('parry', 0.45);
+    const proneOn = !!t.crawling && !t.sliding && t.state === 'ground';
+    if (this.overlay && this.time < this.overlay.until && (t.state === 'ground' || t.state === 'mantle' || t.state === 'vault' || t.state === 'reach' || (t.state === 'air' && (this.overlay.name === 'jump_takeoff' || this.overlay.name === 'roll')))) {
       this.mixer.update(dt);
       this.climb?.apply(dt, false, this.group.position, t.wallNormal, this.vel);
+      this.prone?.apply(dt, false, this.group.position, yaw, this.vel);
       return;
     }
     this.overlay = null;
@@ -133,9 +146,12 @@ export class SamiAvatar {
 
     switch (t.state) {
       case 'ground': {
+        if (t.sliding) {
+          this.play('slide_loop', 1, 0.1);
+          break;
+        }
         if (t.crawling) {
-          if (sp < 0.08) this.play('crawl_idle', 1);
-          else this.play('crawl_f', clamp(sp / 0.3, 0.6, 2.4));
+          this.play('prone', 1, 0.25); // flat on the stomach; the prone rig moves elbows and knees
           break;
         }
         if (t.crouched) {
@@ -185,5 +201,6 @@ export class SamiAvatar {
     }
     this.mixer.update(dt);
     this.climb?.apply(dt, climbing, this.group.position, t.wallNormal, this.vel);
+    this.prone?.apply(dt, proneOn, this.group.position, yaw, this.vel);
   }
 }

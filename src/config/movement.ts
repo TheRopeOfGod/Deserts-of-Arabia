@@ -23,13 +23,13 @@ export const CAPSULE = {
   get crouchCenterAboveSole() {
     return this.crouchHeight / 2; // 0.58
   },
-  /** Crawl (hands and knees): body ~0.6 m tall at the shoulders; upright capsule stand-in for the low body. */
-  crawlHeight: 0.72,
+  /** Prone (flat on the stomach) and slide: low body ~0.45 m; a 0.57 m capsule (near-sphere) stands in for it. */
+  crawlHeight: 0.57,
   get crawlHalfSegment() {
-    return (this.crawlHeight - 2 * this.radius) / 2; // 0.08
+    return Math.max(0.005, (this.crawlHeight - 2 * this.radius) / 2);
   },
   get crawlCenterAboveSole() {
-    return this.crawlHeight / 2; // 0.36
+    return this.crawlHeight / 2;
   },
 };
 
@@ -78,8 +78,19 @@ export const LEDGE = {
  */
 export const ASSUMPTIONS = {
   crouchMoveSpeed: SPEED.walk, // spec names crouch_walk clip but no speed
-  crawlPivotHeight: 0.55, // camera pivot while crawling (below the 0.85 m crawl gap)
-  crawlMoveSpeed: 0.6, // hands-and-knees crawl (owner request 2026-12-11); not in the spec
+  crawlPivotHeight: 0.45, // camera pivot while prone (below the 0.85 m crawl gap)
+  crawlMoveSpeed: 0.95, // prone crawl on the stomach (owner 2026-12-11: flat, a bit quicker)
+  // Owner requests 2026-12-11 (not in the spec; tuning values):
+  slideMinSpeed: 2.6, // sprint/jog + stance key starts a slide above this speed
+  slideSpeed: 5.6, // entry speed floor
+  slideDecel: 5.0, // m/s²
+  slideS: 0.9, // max slide time
+  dodgeSpeed: 6.2, // double-tap Space + direction: roll burst
+  dodgeEndSpeed: 2.2,
+  dodgeS: 0.55,
+  dodgeAfterJumpTicks: 18, // the first tap of a double-tap starts a jump; the second converts it within 0.3 s
+  parryS: 0.45, // left click: parry stance (enemies arrive with combat, ticket later)
+  parryActive: [0.04, 0.24] as [number, number], // seconds into the parry when a hit would be parried
   crouchPivotHeight: 0.95, // camera pivot while crouched (spec: "near 1.45" standing)
   pivotEaseS: 0.15,
   groundProbeKeep: 0.08, // hysteresis: stay grounded while floor is within this

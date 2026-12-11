@@ -2,13 +2,13 @@
   "env": {
     "node": "v22.23.5",
     "os": "Linux 6.18.44-fc-v1523 x64",
-    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
     "physicsHz": 60,
-    "commit": "4978474+dirty",
-    "date": "2026-12-11T04:49:48.907Z"
+    "commit": "b6b8849+dirty",
+    "date": "2026-12-11T05:10:20.332Z"
   },
   "counts": {
-    "PASS": 70,
+    "PASS": 73,
     "UNVERIFIED": 7
   },
   "results": [
@@ -596,7 +596,7 @@
       "name": "Crawl gap 0.85 m: Z crawls through, crouch is refused at the entrance",
       "status": "PASS",
       "expected": "crawl exits beyond x 8.3; crouch stops before x 3.0",
-      "observed": "crawl end x 10.107; crouch end x 2.705; penetrating 0"
+      "observed": "crawl end x 15.220; crouch end x 2.705; penetrating 0"
     },
     {
       "gate": "M02",
@@ -604,7 +604,31 @@
       "name": "Release crawl under the 0.85 m gap: stays crawling until clear",
       "status": "PASS",
       "expected": "still crawling, no overlap",
-      "observed": "x 4.425; crawling true"
+      "observed": "x 6.232; crawling true"
+    },
+    {
+      "gate": "M02",
+      "id": "M02-slide",
+      "name": "Sprint + Ctrl slides under the 0.85 m gap; holding Ctrl ends prone; crawls out",
+      "status": "PASS",
+      "expected": "slide seen, exits beyond x 8.3 prone, no penetration",
+      "observed": "slide from x 0.632; end x 15.814; prone true; penetrating 0"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-dodge",
+      "name": "Double-tap Space + D: dodge roll to the right, ends standing",
+      "status": "PASS",
+      "expected": "roll ≥ 2 m, standing after",
+      "observed": "moved 2.901 m; crouched false; state ground"
+    },
+    {
+      "gate": "M01",
+      "id": "M01-parry",
+      "name": "Left click: parry stance with an active window (enemies arrive with combat)",
+      "status": "PASS",
+      "expected": "none→recover→active→recover→none",
+      "observed": "none→recover→active→recover→none"
     },
     {
       "gate": "M05",

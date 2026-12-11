@@ -579,6 +579,43 @@ for (const id of ['m03_wall_press', 'm03_wall_press_30']) {
   for (let i = 0; i < 60; i++) sim.tick(it({ crouch: false, crawl: false } as Partial<Intent>));
   rec('M02', 'M02-crawl-refuse', 'Release crawl under the 0.85 m gap: stays crawling until clear', sim.motor.crawling && !sim.traversal.penetrating(), 'still crawling, no overlap', `x ${f(sim.t.sole[0])}; crawling ${sim.motor.crawling}`);
 }
+{
+  // Sprint + Ctrl: slide under the 0.85 m gap; Ctrl held → ends prone; crawl out the far side.
+  const sim = new YardSim([-4, 0, -25], E);
+  let pen = 0, slid = false, minProne = 99, slideStartX = 0;
+  let seq = 0, at = 0;
+  for (let i = 0; i < 900; i++) {
+    const x = sim.motor.sole.x;
+    if (!seq && x > 0.6) (seq = 1), (slideStartX = x), (at = i);
+    // live input: Ctrl down while sprinting = slide; still held after 0.35 s = prone
+    const t = sim.tick(it({ moveZ: 1, gait: 'sprint', crouch: !!seq, crawl: !!seq && i - at >= 21, slideSeq: seq } as Partial<Intent>));
+    slid ||= !!t.sliding;
+    if (sim.traversal.penetrating()) pen++;
+  }
+  const end = sim.t.sole;
+  rec('M02', 'M02-slide', 'Sprint + Ctrl slides under the 0.85 m gap; holding Ctrl ends prone; crawls out', slid && end[0] > 8.3 && pen === 0 && sim.motor.crawling, 'slide seen, exits beyond x 8.3 prone, no penetration', `slide from x ${f(slideStartX)}; end x ${f(end[0])}; prone ${sim.motor.crawling}; penetrating ${pen}`);
+  // Dodge: double-tap Space with D held: rolls right ≥ 2 m within 0.6 s and ends standing.
+  const d = new YardSim([0, 0, 4], E);
+  for (let i = 0; i < 20; i++) d.tick(it({}));
+  const p0 = [...d.t.sole];
+  let dodged = false;
+  for (let i = 0; i < 40; i++) {
+    const t = d.tick(it({ moveX: 1, jump: i < 4 || (i >= 10 && i < 14), dodgeSeq: i >= 10 ? 1 : 0 } as Partial<Intent>));
+    dodged ||= !!t.dodging;
+  }
+  for (let i = 0; i < 30; i++) d.tick(it({}));
+  const moved = Math.hypot(d.t.sole[0] - p0[0], d.t.sole[2] - p0[2]);
+  rec('M01', 'M01-dodge', 'Double-tap Space + D: dodge roll to the right, ends standing', dodged && moved > 2.0 && !d.motor.crouched && d.t.state === 'ground', 'roll ≥ 2 m, standing after', `moved ${f(moved)} m; crouched ${d.motor.crouched}; state ${d.t.state}`);
+  // Parry: left click opens a short active window, then recovers.
+  const pp = new YardSim([0, 0, 4], E);
+  const states: string[] = [];
+  for (let i = 0; i < 40; i++) {
+    const t = pp.tick(it({ parrySeq: i >= 5 ? 1 : 0 } as Partial<Intent>));
+    const st = t.parry ?? 'none';
+    if (states[states.length - 1] !== st) states.push(st);
+  }
+  rec('M01', 'M01-parry', 'Left click: parry stance with an active window (enemies arrive with combat)', states.join('→') === 'none→recover→active→recover→none', 'none→recover→active→recover→none', states.join('→'));
+}
 rec('M05', 'M05-visual', 'Catch/hang/mantle with authored clips: hand bones planted, no root snap', null, 'authored ledge_reach/hang/mantle clips + baked pelvis curves', 'UNVERIFIED: physics above uses provisional paths; visual acceptance needs the rig (A1/A3)');
 rec('M06', 'M06-rock', 'Rough rock hold chain with hand-contact clips', null, 'hold-contact clips', 'UNVERIFIED: free climb covers the rock physically (M06-sw-rock); authored hold-to-hold motion needs clips');
 rec('M06', 'M06-save', 'Save while hanging reloads at safe anchor', null, 'save system (ticket E)', 'UNVERIFIED: persistence not in scope until ticket E');

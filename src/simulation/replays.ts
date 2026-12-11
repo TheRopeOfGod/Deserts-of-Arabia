@@ -317,4 +317,38 @@ REPLAYS.push({
   });
 }
 
+// Ctrl / Space×2 / LMB moves (owner requests 2026-12-11)
+{
+  const cam = E + deg(35);
+  REPLAYS.push({
+    id: 'moves_showcase',
+    title: 'Sami: sprint-slide under the gap, prone army crawl, dodge rolls, parry',
+    start: { pos: [-5, 0, CRAWL_GAP.z], yaw: E },
+    camYaw: cam,
+    camPitch: 0.15,
+    segs: [
+      { dur: 1.8, move: toward(E, cam), gait: 'sprint', note: 'sprint' },
+      { dur: 0.35, move: toward(E, cam), gait: 'sprint', crouch: true, slide: true, note: 'Shift+W + Ctrl: slide' },
+      { dur: 0.7, move: toward(E, cam), gait: 'sprint', crouch: true, crawl: true, note: 'keep holding Ctrl: flat on the stomach' },
+      { dur: 5.5, move: toward(E, cam), gait: 'walk', crawl: true, note: 'W: army crawl out' },
+      { dur: 0.8, crouch: true, note: 'tap Ctrl: up to a crouch' },
+      idle(0.7, { note: 'tap Ctrl: stand' }),
+      { dur: 0.1, teleport: { pos: [0, 0, 4], yaw: E }, camYaw: E },
+      idle(0.6),
+      { dur: 0.07, move: [1, 0], jump: true, note: 'Space×2 + D: dodge right' },
+      { dur: 0.08, move: [1, 0] },
+      { dur: 0.07, move: [1, 0], jump: true, dodge: true },
+      idle(1.0),
+      { dur: 0.07, move: [-1, 0], jump: true, note: 'Space×2 + A: dodge left' },
+      { dur: 0.08, move: [-1, 0] },
+      { dur: 0.07, move: [-1, 0], jump: true, dodge: true },
+      idle(1.0),
+      { dur: 0.05, parry: true, note: 'left click: parry' },
+      idle(0.9),
+      { dur: 0.05, parry: true, note: 'left click: parry' },
+      idle(1.0),
+    ],
+  });
+}
+
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

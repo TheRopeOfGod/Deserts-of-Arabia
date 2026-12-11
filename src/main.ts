@@ -205,7 +205,7 @@ async function boot() {
       sami.update(frameDt, m.t, yaw, lastIntent.precision);
     }
     prevInterp.copy(interp);
-    if (m.t?.action === 'drop') input.crouchOn = false; // C used to let go should not leave a toggled crouch
+    if (m.t?.action === 'drop') (input.crouchOn = false), (input.crawlOn = false); // Ctrl used to let go should not leave a toggled crouch
     ys.capsuleStand.visible = !m.crouched;
     ys.capsuleCrouch.visible = m.crouched;
     ys.player.getObjectByName('tag')!.position.y = (m.crouched ? 1.16 : 1.72) + 0.28;
@@ -264,10 +264,13 @@ async function boot() {
   }
 
   const hint = (t: NonNullable<typeof sim.motor.t>) => {
-    if (t.state === 'hang') return 'Space or hold W: climb up · C: let go';
-    if (t.state === 'ladder') return 'W / S: climb · C: let go';
-    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · Space: leap up, catch an overhang lip, or pull up at the top · C let go';
-    if (t.crawling) return 'crawling · Z to rise (only where there is room) · C to crouch';
+    if (t.state === 'hang') return 'Space or hold W: climb up · Ctrl: let go';
+    if (t.state === 'ladder') return 'W / S: climb · Ctrl: let go';
+    if (t.state === 'wallclimb') return 'W/S up/down · A/D sideways · Space: leap up, catch an overhang lip, or pull up at the top · Ctrl let go';
+    if (t.sliding) return 'sliding · keep holding Ctrl to end flat on your stomach';
+    if (t.dodging) return 'dodge roll';
+    if (t.crawling) return 'prone · W crawl · tap Ctrl to rise to a crouch (only where there is room)';
+    if (input.locked && !input.keyboardLocked) return '⚠ not fullscreen: Ctrl+W would close the tab — click the game to go fullscreen';
     if (t.state === 'ground' && ledge?.ok) return 'Space or Shift+W: climb onto this edge';
     if (t.state === 'ground' && ledge && /reach/.test(ledge.reason)) return 'too high to reach from standing: jump at it';
     return 'hold Shift+W into any wall, ladder, edge or rail to climb it';

@@ -32,7 +32,7 @@ const REST = {
 const STEP = { trigger: 0.2, look: 0.32, dur: 0.3, lift: 0.09 };
 const UP = new THREE.Vector3(0, 1, 0);
 
-function bone(root: THREE.Object3D, name: string): THREE.Bone {
+export function bone(root: THREE.Object3D, name: string): THREE.Bone {
   const b = (root.getObjectByName(name) ?? root.getObjectByName(name.replace(/\./g, ''))) as THREE.Bone | undefined;
   if (!b) throw new Error(`climbRig: bone ${name} missing`);
   return b;
@@ -59,7 +59,7 @@ function aim(b: THREE.Bone, pivotW: THREE.Vector3, fromW: THREE.Vector3, toW: TH
 const wp = (o: THREE.Object3D, out = new THREE.Vector3()) => o.getWorldPosition(out);
 
 /** Analytic two-bone IK toward `target`, bending in the plane that contains `pole`. */
-function twoBone(upper: THREE.Bone, mid: THREE.Bone, end: THREE.Bone, target: THREE.Vector3, pole: THREE.Vector3) {
+export function twoBone(upper: THREE.Bone, mid: THREE.Bone, end: THREE.Bone, target: THREE.Vector3, pole: THREE.Vector3) {
   const S = wp(upper),
     E = wp(mid),
     W = wp(end);

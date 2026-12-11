@@ -1788,6 +1788,181 @@
    0.57
   ]
  },
+ "prone": {
+  "source": "CMU 137_28 (cgspeed BVH), 30.00\u201330.00 s",
+  "frames": 31,
+  "duration": 1.0,
+  "loop": true,
+  "note": "lying flat on the stomach: base pose for the procedural army crawl (elbows/knees placed in code); held balanced frame + procedural breathing",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": 96.1,
+  "body_lean_source_deg": 91.1,
+  "body_lean_deg": null,
+  "lean_deg": 96.1,
+  "contacts": {
+   "plant_L": [],
+   "plant_R": []
+  },
+  "root_height_range": [
+   0.248,
+   0.254
+  ]
+ },
+ "slide_start": {
+  "source": "CMU ual2_Slide_Start (cgspeed BVH), 0.00\u20130.83 s",
+  "frames": 26,
+  "duration": 0.8333,
+  "loop": false,
+  "note": "Quaternius UAL2 (CC0)",
+  "travel_m": [
+   0.0007,
+   -0.0685,
+   -0.786
+  ],
+  "lean_source_deg": -22.4,
+  "body_lean_source_deg": -74.6,
+  "body_lean_deg": null,
+  "lean_deg": -22.4,
+  "contacts": {
+   "plant_L": [
+    [
+     0.52,
+     1.0
+    ]
+   ],
+   "plant_R": [
+    [
+     0.36,
+     0.36
+    ],
+    [
+     0.52,
+     0.56
+    ],
+    [
+     0.68,
+     1.0
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.03,
+   0.816
+  ]
+ },
+ "slide_loop": {
+  "source": "CMU ual2_Slide_Loop (cgspeed BVH), 0.00\u20132.00 s",
+  "frames": 61,
+  "duration": 2.0,
+  "loop": true,
+  "note": "Quaternius UAL2 (CC0)",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
+  "dir": {
+   "forward_m": -0.0,
+   "right_m": -0.0
+  },
+  "lean_source_deg": -36.6,
+  "body_lean_source_deg": -95.4,
+  "body_lean_deg": null,
+  "lean_deg": -36.6,
+  "contacts": {
+   "plant_L": [
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "plant_R": [
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.017,
+   0.032
+  ]
+ },
+ "slide_exit": {
+  "source": "CMU ual2_Slide_Exit (cgspeed BVH), 0.00\u20130.50 s",
+  "frames": 16,
+  "duration": 0.5,
+  "loop": false,
+  "note": "Quaternius UAL2 (CC0)",
+  "travel_m": [
+   0.0064,
+   0.0682,
+   0.786
+  ],
+  "lean_source_deg": 1.6,
+  "body_lean_source_deg": -52.0,
+  "body_lean_deg": null,
+  "lean_deg": 1.6,
+  "contacts": {
+   "plant_L": [],
+   "plant_R": [
+    [
+     0.0,
+     0.2
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.04,
+   0.826
+  ]
+ },
+ "parry": {
+  "source": "CMU ual2_Sword_Block (cgspeed BVH), 0.00\u20131.23 s",
+  "frames": 38,
+  "duration": 1.2333,
+  "loop": false,
+  "note": "Quaternius UAL2 (CC0) Sword_Block as an unarmed parry stance (combat ticket will replace)",
+  "travel_m": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "lean_source_deg": 21.7,
+  "body_lean_source_deg": -7.2,
+  "body_lean_deg": null,
+  "lean_deg": 21.7,
+  "contacts": {
+   "plant_L": [
+    [
+     0.0,
+     1.0
+    ]
+   ],
+   "plant_R": [
+    [
+     0.0,
+     1.0
+    ]
+   ]
+  },
+  "root_height_range": [
+   0.636,
+   0.866
+  ]
+ },
  "crawl_idle": {
   "source": "CMU 111_03 (cgspeed BVH), 7.93\u20137.93 s",
   "frames": 21,

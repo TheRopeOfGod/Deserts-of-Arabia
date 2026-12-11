@@ -132,3 +132,22 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
 - **Clips:** hang (CMU 01_04), crawl_f / crawl_idle (CMU 111_03), mantle_low (Quaternius ClimbUp_1m), roll (Quaternius Roll, played on fast hard landings).
 - **Bridge:** Quaternius UAL (UE-mannequin skeleton) feeds into retarget_extract.py through a bone-name map. Hand-authored clips skip the spine clean-up.
 - **Results:** 70 pass · 0 fail · 7 unverified. check_rig all pass. Evidence: evidence/clips/sami_climb_crawl.mp4.
+
+### Sixth round (2026-12-11): one Ctrl key, slide, flat prone crawl, double-tap dodge, left-click parry
+- **Controls:**
+  - Left Ctrl (`stance`) replaces C and Z. Tap: stand ↔ crouch (from prone: up to a crouch). Hold 0.35 s: prone.
+  - Shift+W + Ctrl: one slide. Still held at the end: prone; released: crouch.
+  - On walls, ladders and hangs, Ctrl lets go.
+  - Space double-tapped within 0.28 s with W/A/S/D held: dodge roll that way. The first tap's hop converts into the roll.
+  - Left click: parry (0.45 s; active window 0.04–0.24 s, reported as telemetry `parry`). It needs enemies (combat ticket) to matter.
+- **Browser safety:**
+  - Ctrl+W/T/N cannot be blocked by a normal page. Clicking into the game now requests fullscreen + Keyboard Lock (Chrome/Edge), which can.
+  - The HUD warns when Ctrl is unsafe. Other Ctrl combos are preventDefault-ed while pointer-locked.
+  - Settings key bumped to `doa.input.v2`, so old C/Z bindings reset.
+- **Prone:** capsule 0.57 m, 0.95 m/s, camera pivot 0.45 m. Body: `prone` clip (relaxed idle frame pitched 88° flat, head lifted 55°). `ProneRig` moves elbows and knees in diagonal pairs onto the ray-cast ground (army crawl).
+- **Slide:**
+  - Entry above 2.6 m/s at max(1.1 × speed, 5.6 m/s), decelerating 5 m/s² for up to 0.9 s, direction locked.
+  - The body is low (prone capsule), so a slide passes under the crawl gap.
+  - Clips: Quaternius Slide_Start / Slide_Loop / Slide_Exit.
+- **Dodge:** 6.2 → 2.2 m/s over 0.55 s, crouch capsule, Quaternius Roll. Parry clip: Quaternius Sword_Block as an unarmed guard.
+- **Tests:** M02-slide, M01-dodge, M01-parry. 73 pass · 0 fail · 7 unverified.

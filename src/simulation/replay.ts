@@ -10,6 +10,9 @@ export interface Segment {
   jump?: boolean;
   crouch?: boolean;
   crawl?: boolean;
+  slide?: boolean;
+  dodge?: boolean;
+  parry?: boolean;
   precision?: boolean;
   interact?: boolean;
   camYaw?: number; // absolute, radians
@@ -46,6 +49,9 @@ export function sampleReplay(r: Replay, t: number): { intent: Intent; seg: numbe
       if (s.gait) it.gait = s.gait;
       it.jump = !!s.jump;
       it.crawl = !!s.crawl;
+      if (s.slide) it.slideSeq = i + 1;
+      if (s.dodge) it.dodgeSeq = i + 1;
+      if (s.parry) it.parrySeq = i + 1;
       it.crouch = !!s.crouch || !!s.crawl;
       it.precision = !!s.precision;
       it.interact = !!s.interact;

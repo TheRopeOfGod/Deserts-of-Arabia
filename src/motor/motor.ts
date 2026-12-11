@@ -22,6 +22,9 @@ export interface MotorTelemetry {
   groundOwner: string | null;
   crouched: boolean;
   crawling?: boolean;
+  sliding?: boolean;
+  dodging?: boolean;
+  parry?: 'active' | 'recover' | null;
   standBlocked: boolean;
   wadeDepth: number;
   wading: boolean;
@@ -58,6 +61,16 @@ export class Motor {
   vz = 0;
   crouched = false;
   crawling = false;
+  slideT = 0;
+  dodgeT = 0;
+  parryT = 0;
+  private slideRun = 0;
+  private slideV0 = 0;
+  private dodgeRun = 0;
+  private moveDir = { x: 0, z: 1 };
+  private lockYaw = 0;
+  private prevSeq = { slide: 0, dodge: 0, parry: 0 };
+  private jumpTick = -999;
   grounded = false;
   stable = false;
   coyote = 0;
@@ -141,6 +154,9 @@ export class Motor {
       groundOwner: null,
       crouched: this.crouched,
       crawling: this.crawling,
+      sliding: this.slideT > 0,
+      dodging: this.dodgeT > 0,
+      parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
       standBlocked: false,
       jumpedThisTick: false,
       landedThisTick: false,
@@ -260,12 +276,15 @@ export class Motor {
 
     // ── crouch resize (soles stay put; stand only if the target shape clears) ──
     let standBlocked = false;
-    if (it.crawl && !this.crawling) this.setCrawl(true);
+    const busy = this.slideT > 0 || this.dodgeT > 0;
+    if (busy) {
+      // slide/roll own the body shape until they end
+    } else if (it.crawl && !this.crawling) this.setCrawl(true);
     else if (!it.crawl && this.crawling) {
       if (this.canCrouch()) this.setCrawl(false);
       else standBlocked = true;
     }
-    if (this.crawling) {
+    if (this.crawling || busy) {
       // stays down until there is room to rise
     } else if (it.crouch && !this.crouched) this.setCrouch(true);
     else if (!it.crouch && this.crouched) {
@@ -344,6 +363,69 @@ export class Motor {
       this.vz = tvz;
     }
 
+    // ── slide / dodge roll / parry (owner requests 2026-12-11) ──
+    const edge = (k: 'slide' | 'dodge' | 'parry', v: number | undefined) => {
+      const n = v ?? 0;
+      const e = n !== this.prevSeq[k] && n !== 0;
+      this.prevSeq[k] = n;
+      return e;
+    };
+    const slideEdge = edge('slide', it.slideSeq),
+      dodgeEdge = edge('dodge', it.dodgeSeq),
+      parryEdge = edge('parry', it.parrySeq);
+    const planar = Math.hypot(this.vx, this.vz);
+    if (slideEdge && this.stable && !busy && !this.crawling && planar > ASSUMPTIONS.slideMinSpeed) {
+      this.slideV0 = Math.max(planar * 1.1, ASSUMPTIONS.slideSpeed);
+      this.moveDir = { x: this.vx / planar, z: this.vz / planar };
+      this.lockYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
+      this.slideT = ASSUMPTIONS.slideS;
+      this.slideRun = 0;
+      this.setCrawl(true); // low body: a slide passes under the crawl gap
+    }
+    const sinceJump = this.tick - this.jumpTick;
+    if (dodgeEdge && !busy && !this.crawling && inMag > 1e-3 && (this.stable || sinceJump <= ASSUMPTIONS.dodgeAfterJumpTicks)) {
+      const dx = fx * mz + rx * mx,
+        dz = fz * mz + rz * mx;
+      const dl = Math.hypot(dx, dz) || 1;
+      this.moveDir = { x: dx / dl, z: dz / dl };
+      this.lockYaw = Math.atan2(this.moveDir.x, this.moveDir.z);
+      this.dodgeT = ASSUMPTIONS.dodgeS;
+      this.dodgeRun = 0;
+      this.vy = Math.min(this.vy, 0); // a double-tap converts the first tap's hop into the roll
+      this.jumpBuffer = 0;
+      this.setCrouch(true);
+    }
+    if (parryEdge && this.parryT <= 0 && !busy && !this.crawling) this.parryT = ASSUMPTIONS.parryS;
+    if (this.parryT > 0) {
+      this.parryT = Math.max(0, this.parryT - DT);
+      this.vx *= 0.85;
+      this.vz *= 0.85; // planted for the parry
+    }
+    if (this.slideT > 0) {
+      this.slideRun += DT;
+      this.slideT -= DT;
+      const sp = Math.max(0, this.slideV0 - ASSUMPTIONS.slideDecel * this.slideRun);
+      this.vx = this.moveDir.x * sp;
+      this.vz = this.moveDir.z * sp;
+      this.yaw = this.lockYaw;
+      this.jumpBuffer = 0;
+      if (sp < 1.0) this.slideT = 0; // ends: the stance key decides prone (held) or crouch (released)
+    }
+    if (this.dodgeT > 0) {
+      this.dodgeRun += DT;
+      this.dodgeT -= DT;
+      const u = Math.min(1, this.dodgeRun / ASSUMPTIONS.dodgeS);
+      const sp = ASSUMPTIONS.dodgeSpeed + (ASSUMPTIONS.dodgeEndSpeed - ASSUMPTIONS.dodgeSpeed) * u * u;
+      this.vx = this.moveDir.x * sp;
+      this.vz = this.moveDir.z * sp;
+      this.yaw = this.lockYaw;
+      this.jumpBuffer = 0;
+      if (this.dodgeT <= 0) {
+        this.dodgeT = 0;
+        if (!it.crouch && this.canStand()) this.setCrouch(false);
+      }
+    }
+
     // ── jump ──
     let jumped = false;
     const canJump = (this.stable || this.coyote > 0) && !this.jumpConsumed;
@@ -357,6 +439,7 @@ export class Motor {
         this.stable = false;
         this.grounded = false;
         jumped = true;
+        this.jumpTick = this.tick;
         this.jumps++;
       }
     }
@@ -480,6 +563,9 @@ export class Motor {
       groundOwner: probe?.owner ?? null,
       crouched: this.crouched,
       crawling: this.crawling,
+      sliding: this.slideT > 0,
+      dodging: this.dodgeT > 0,
+      parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
       standBlocked,
       wadeDepth: wd,
       wading: this.wading,
