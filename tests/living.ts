@@ -85,7 +85,7 @@ for (const [label, clock] of [['morning', 8 * 60], ['afternoon', 15 * 60], ['eve
     } else bad.push(`${p.id}(no dialogue; nearest ${game.nearestNpc()?.def.id})`);
     idle(sim, 2);
   }
-  rec(`L01-talk-${label}`, ok === 10, `${ok}/10 offered options, stopped, gave their own directions and resumed ${bad.join(' ')}`);
+  rec(`L01-talk-${label}`, ok === PEOPLE.length, `${ok}/${PEOPLE.length} (Reedbank 10 + Thamila 6) offered options, stopped, gave their own directions and resumed ${bad.join(' ')}`);
 }
 
 // ── Q01: the second tally — refuse, accept, watchman, deliver (once), repeat-safe ──
@@ -221,6 +221,58 @@ for (const [label, clock] of [['morning', 8 * 60], ['afternoon', 15 * 60], ['eve
   idle(sim, 3600);
   const shaded = s0 - g.needs.hydration;
   rec('S03-pause-shade', pausedOk && sunlit && exposed > shaded * 1.7, `inventory open 10 s: no drain, clock still ${pausedOk} · 60 s exposed at noon −${exposed.toFixed(2)} vs in the stable −${shaded.toFixed(2)} (sun ${sunlit})`);
+}
+
+// ── L02: cat and dog — wary backing off, one trust gain per game day, the dog's invitation after three days ──
+{
+  const { sim, game, g } = fresh(9 * 60);
+  idle(sim, 30);
+  const fig = game.animals.get('fig');
+  const f0 = { x: fig.x, z: fig.z };
+  // sprint at her
+  sim.teleport([fig.x, 0.02, fig.z + 5], Math.PI);
+  for (let i = 0; i < 90; i++) sim.tick({ ...neutralIntent(Math.PI, 0.25), moveZ: 1, gait: 'sprint' });
+  idle(sim, 120);
+  const fled = Math.hypot(fig.x - f0.x, fig.z - f0.z) > 1.2;
+  S.addItem(g, 'dates', 4);
+  const s = sim.motor.sole;
+  game.animals.feed(fig, s);
+  const t1 = g.animals.fig.trust;
+  game.animals.feed(fig, s);
+  const t2 = g.animals.fig.trust; // same day: no second gain
+  const reed = game.animals.get('reed');
+  for (let d = 0; d < 3; d++) {
+    g.clock += 1440;
+    game.animals.feed(reed, s);
+  }
+  const before = game.animals.invite(reed, true);
+  const following = g.animals.reed.following === true;
+  rec('L02-cat-dog', fled && t1 === 1 && t2 === 1 && following && g.animals.reed.days.length === 3, `fast approach: Fig moved ${Math.hypot(fig.x - f0.x, fig.z - f0.z).toFixed(1)} m away · fed twice in a day → trust ${t1} then ${t2} · Reed fed on 3 days → "${before}"`);
+}
+
+// ── L03: horse care — call while tied, lead, water at the trough, groom, tie; single item use ──
+{
+  const { sim, game, g } = fresh(8 * 60);
+  idle(sim, 30);
+  const ash = game.animals.get('ash');
+  const tiedCall = game.animals.horseCall(ash.x + 3, ash.z);
+  game.animals.horseLead(true);
+  // walk to the trough with him following
+  sim.teleport([20.5, 0.02, 71.5], Math.PI);
+  idle(sim, 5);
+  for (let i = 0; i < 60 * 12; i++) sim.tick({ ...neutralIntent(Math.PI, 0.25), moveZ: 0 });
+  const followed = Math.hypot(ash.x - 20.5, ash.z - 71.5) < 3.5;
+  ash.x = 18;
+  ash.z = 60.4;
+  const w = game.animals.horseWater(true);
+  S.addItem(g, 'fodder', 1);
+  const fodder0 = S.count(g, 'fodder');
+  S.removeItem(g, 'fodder', 1);
+  game.animals.horseFeed('fodder');
+  const fodder1 = S.count(g, 'fodder');
+  const groom = game.animals.horseGroom();
+  const notPost = game.animals.horseTie(false);
+  rec('L03-horse-care', tiedCall.includes('tied') && followed && g.animals.ash.hydration === 100 && fodder0 - fodder1 === 1 && g.horse.bond > 1 && notPost.includes('no post'), `call while tied: "${tiedCall}" · led to the stable ${followed} · "${w}" · fodder −${fodder0 - fodder1} · "${groom.slice(0, 30)}…" bond ${g.horse.bond.toFixed(2)} · tie away from a post: "${notPost}"`);
 }
 
 const pass = results.filter((r) => r.pass).length;

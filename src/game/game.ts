@@ -140,7 +140,7 @@ export class Game {
     return (dx * f.x + dz * f.z) / d > minDot;
   }
 
-  nearestNpc(maxD = 2.2) {
+  nearestNpc(maxD = 2.6) {
     let best: Npc | null = null,
       bd = maxD;
     const s = this.sim.motor.sole;

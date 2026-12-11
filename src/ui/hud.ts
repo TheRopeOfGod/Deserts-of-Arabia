@@ -360,7 +360,7 @@ export class Hud {
       }
     }
     return `<h2>Trade with ${esc(person(m)?.name ?? m)} <small>purse ${st.purse} dirhams · ${S.carriedMass(st).toFixed(1)}/${S.CARRY_CAP_KG} kg</small></h2>
-      <div class="trade"><div><h3>Theirs</h3>${stock.map(([id, n]) => { const pr = S.PRICES[id]; return `<button data-buy="${id}" ${n < pr.lot ? 'disabled' : ''}>${esc(S.ITEMS[id]?.label ?? pr.label ?? id)} — ${pr.lot} for ${S.priceFor(st, shop, id)} <small>(${n} left)</small></button>`; }).join('') || '<p class="fine">Nothing left.</p>'}</div>
+      <div class="trade-cols"><div><h3>Theirs</h3>${stock.map(([id, n]) => { const pr = S.PRICES[id]; return `<button data-buy="${id}" ${n < pr.lot ? 'disabled' : ''}>${esc(S.ITEMS[id]?.label ?? pr.label ?? id)} — ${pr.lot} for ${S.priceFor(st, shop, id)} <small>(${n} left)</small></button>`; }).join('') || '<p class="fine">Nothing left.</p>'}</div>
       <div><h3>Yours they would buy</h3>${mine.map((s) => `<button data-sellsel="${s.uid}">${esc(S.ITEMS[s.item].label)} ×${s.qty} — ${S.PRICES[s.item]?.lot ?? 1} for ${S.priceFor(st, shop, s.item, true)}</button>`).join('') || '<p class="fine">Nothing they want. Deliveries are never for sale.</p>'}</div></div>
       ${confirm}<button data-a="close">Back (Esc)</button>`;
   }

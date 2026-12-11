@@ -369,7 +369,7 @@ export function priceFor(g: GameState, shop: Shop, item: string, selling = false
   const p = PRICES[item];
   if (!p) return null;
   const t = g.trust[shop.household] ?? 0;
-  if (selling) return Math.max(0, Math.floor(p.price / 2));
+  if (selling) return Math.max(1, Math.floor(p.price * 0.6));
   return Math.max(1, p.price - (t >= 3 ? 1 : 0) * (p.price >= 2 ? 1 : 0));
 }
 

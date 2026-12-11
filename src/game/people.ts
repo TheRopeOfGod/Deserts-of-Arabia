@@ -134,10 +134,10 @@ export const NIGHT = { from: parseHM('22:00'), to: parseHM('06:00') };
 export const isNight = (m: number) => m >= NIGHT.from || m < NIGHT.to;
 
 export const SHOPS: Record<string, Shop> = {
-  warda: { merchant: 'warda', household: 'shop', open: [parseHM('06:00'), parseHM('18:00')], sells: ['dates', 'bread', 'waterskin'], buys: ['reed_bundle', 'dates', 'bowl'] },
-  nadim: { merchant: 'nadim', household: 'inn', open: [parseHM('06:00'), parseHM('22:00')], sells: ['bed', 'bread'], buys: ['dates'] },
+  warda: { merchant: 'warda', household: 'shop', open: [parseHM('06:00'), parseHM('18:00')], sells: ['dates', 'bread', 'waterskin'], buys: ['reed_bundle', 'bowl'] },
+  nadim: { merchant: 'nadim', household: 'inn', open: [parseHM('06:00'), parseHM('22:00')], sells: ['bed', 'bread'], buys: ['jar_small'] },
   salma: { merchant: 'salma', household: 'shop', open: [parseHM('06:00'), parseHM('18:00')], sells: ['bowl', 'jar_small'], buys: ['reed_bundle'] },
-  u_baker: { merchant: 'u_baker', household: 'upland', open: [parseHM('05:30'), parseHM('19:00')], sells: ['bread', 'dates'], buys: ['dates', 'bowl'] },
+  u_baker: { merchant: 'u_baker', household: 'upland', open: [parseHM('05:30'), parseHM('19:00')], sells: ['bread', 'dates'], buys: ['bowl'] },
   u_trader: { merchant: 'u_trader', household: 'upland', open: [parseHM('06:00'), parseHM('20:00')], sells: ['fuel', 'fodder', 'mat', 'waterskin'], buys: ['reed_bundle', 'bowl', 'jar_small'] },
   u_innkeeper: { merchant: 'u_innkeeper', household: 'upland', open: [parseHM('06:00'), parseHM('22:00')], sells: ['bed', 'bread'], buys: [] },
 };

@@ -410,7 +410,7 @@ kbd {
 .inspect dd {
   margin: 0;
 }
-.trade {
+.trade-cols {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 14px;
