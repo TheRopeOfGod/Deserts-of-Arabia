@@ -1,6 +1,6 @@
 # DESERTS OF ARABIA — A0 movement test report
 
-Commit `30d2494+dirty` · 2026-12-11T04:11:17.395Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
+Commit `b3758c7+dirty` · 2026-12-11T04:18:06.397Z · Node v22.23.5 · Linux 6.18.44-fc-v1523 x64 · Intel(R) Xeon(R) Processor @ 2.30GHz · physics 60 Hz (headless Rapier, no renderer)
 
 **67 pass · 0 fail · 7 unverified**
 

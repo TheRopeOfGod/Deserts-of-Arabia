@@ -1,24 +1,25 @@
 {
  "idle": {
-  "source": "CMU 137_28 (cgspeed BVH), 29.00\u201331.00 s",
+  "source": "CMU 137_28 (cgspeed BVH), 30.00\u201330.00 s",
   "frames": 61,
   "duration": 2.0,
   "loop": true,
-  "note": "CMU \"normal wait\"; straightest window with relaxed hanging arms across 6 CMU idles",
+  "note": "CMU \"normal wait\"; straightest window with relaxed hanging arms across 6 CMU idles; held balanced frame + procedural breathing",
   "travel_m": [
-   -0.1753,
-   -0.0671,
-   0.0015
+   0.0,
+   0.0,
+   0.0
   ],
-  "stride_m": 0.1877,
-  "speed_mps": 0.0939,
+  "stride_m": 0.0,
+  "speed_mps": 0.0,
   "dir": {
-   "forward_m": 0.0671,
-   "right_m": 0.1753
+   "forward_m": -0.0,
+   "right_m": -0.0
   },
-  "lean_source_deg": 5.5,
-  "body_lean_source_deg": 3.8,
+  "lean_source_deg": 6.0,
+  "body_lean_source_deg": 3.1,
   "body_lean_deg": 1,
+  "body_roll_source_deg": -3.8,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -35,8 +36,8 @@
    ]
   },
   "root_height_range": [
-   0.896,
-   0.902
+   0.895,
+   0.901
   ]
  },
  "walk_f": {
@@ -56,17 +57,13 @@
    "right_m": -0.0
   },
   "lean_source_deg": 9.4,
-  "body_lean_source_deg": -0.4,
+  "body_lean_source_deg": -0.3,
   "body_lean_deg": 2,
+  "body_roll_source_deg": -1.2,
   "lean_deg": 8,
   "contacts": {
    "plant_L": [],
-   "plant_R": [
-    [
-     0.394,
-     0.394
-    ]
-   ]
+   "plant_R": []
   },
   "root_height_range": [
    0.873,
@@ -89,9 +86,10 @@
    "forward_m": -0.8175,
    "right_m": 0.0311
   },
-  "lean_source_deg": 4.9,
+  "lean_source_deg": 4.8,
   "body_lean_source_deg": 3.5,
   "body_lean_deg": 1,
+  "body_roll_source_deg": -0.6,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -123,9 +121,10 @@
    "forward_m": -0.0846,
    "right_m": -0.3943
   },
-  "lean_source_deg": 18.2,
-  "body_lean_source_deg": 1.7,
+  "lean_source_deg": 18.3,
+  "body_lean_source_deg": 1.6,
   "body_lean_deg": 1,
+  "body_roll_source_deg": -2.1,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -174,9 +173,10 @@
    "forward_m": -0.0846,
    "right_m": 0.3943
   },
-  "lean_source_deg": 18.2,
-  "body_lean_source_deg": 1.7,
+  "lean_source_deg": 18.3,
+  "body_lean_source_deg": 1.6,
   "body_lean_deg": 1,
+  "body_roll_source_deg": 2.1,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -228,6 +228,7 @@
   "lean_source_deg": 11.6,
   "body_lean_source_deg": 7.4,
   "body_lean_deg": 5,
+  "body_roll_source_deg": -1.6,
   "lean_deg": 12,
   "contacts": {
    "plant_L": [],
@@ -257,6 +258,7 @@
   "lean_source_deg": 11.7,
   "body_lean_source_deg": 11.9,
   "body_lean_deg": 8,
+  "body_roll_source_deg": -0.2,
   "lean_deg": 17,
   "contacts": {
    "plant_L": [],
@@ -280,6 +282,7 @@
   "lean_source_deg": 10.5,
   "body_lean_source_deg": 0.8,
   "body_lean_deg": 1,
+  "body_roll_source_deg": -1.1,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -337,6 +340,7 @@
   "lean_source_deg": 9.6,
   "body_lean_source_deg": 1.4,
   "body_lean_deg": 1,
+  "body_roll_source_deg": -0.0,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -380,10 +384,10 @@
    -0.4782,
    0.2056
   ],
-  "lean_source_deg": 23.9,
-  "body_lean_source_deg": -11.5,
+  "lean_source_deg": 24.6,
+  "body_lean_source_deg": -11.1,
   "body_lean_deg": null,
-  "lean_deg": 23.9,
+  "lean_deg": 24.6,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -404,9 +408,10 @@
    -0.5614,
    0.1887
   ],
-  "lean_source_deg": 48.5,
-  "body_lean_source_deg": -16.1,
+  "lean_source_deg": 47.3,
+  "body_lean_source_deg": -14.3,
   "body_lean_deg": 3,
+  "body_roll_source_deg": 8.7,
   "lean_deg": 12,
   "contacts": {
    "plant_L": [],
@@ -428,9 +433,10 @@
    -0.6755,
    -0.196
   ],
-  "lean_source_deg": 31.3,
-  "body_lean_source_deg": -0.1,
+  "lean_source_deg": 27.9,
+  "body_lean_source_deg": 2.6,
   "body_lean_deg": 3,
+  "body_roll_source_deg": 7.6,
   "lean_deg": 12,
   "contacts": {
    "plant_L": [],
@@ -454,6 +460,7 @@
   "lean_source_deg": 16.6,
   "body_lean_source_deg": -0.2,
   "body_lean_deg": 3,
+  "body_roll_source_deg": -0.5,
   "lean_deg": 14,
   "contacts": {
    "plant_L": [
@@ -484,10 +491,10 @@
    0.0838,
    -0.2681
   ],
-  "lean_source_deg": 27.2,
-  "body_lean_source_deg": -5.4,
+  "lean_source_deg": 26.8,
+  "body_lean_source_deg": -5.5,
   "body_lean_deg": null,
-  "lean_deg": 27.2,
+  "lean_deg": 26.8,
   "contacts": {
    "plant_L": [
     [
@@ -607,10 +614,10 @@
   },
   "climb_m_per_cycle": 0.324,
   "climb_speed_mps": 0.18,
-  "lean_source_deg": 27.3,
-  "body_lean_source_deg": -6.7,
+  "lean_source_deg": 29.0,
+  "body_lean_source_deg": -6.8,
   "body_lean_deg": null,
-  "lean_deg": 27.3,
+  "lean_deg": 29.0,
   "contacts": {},
   "root_height_range": [
    1.022,
@@ -635,10 +642,10 @@
   },
   "climb_m_per_cycle": -0.3976,
   "climb_speed_mps": -0.2485,
-  "lean_source_deg": 34.0,
-  "body_lean_source_deg": -9.3,
+  "lean_source_deg": 35.2,
+  "body_lean_source_deg": -9.4,
   "body_lean_deg": null,
-  "lean_deg": 34.0,
+  "lean_deg": 35.2,
   "contacts": {},
   "root_height_range": [
    1.424,
@@ -658,6 +665,7 @@
   "lean_source_deg": 12.5,
   "body_lean_source_deg": 4.8,
   "body_lean_deg": 1,
+  "body_roll_source_deg": 2.0,
   "lean_deg": 7,
   "contacts": {
    "plant_L": [
@@ -669,7 +677,7 @@
    "plant_R": [
     [
      0.0,
-     0.722
+     0.778
     ]
    ]
   },
@@ -695,9 +703,10 @@
    "forward_m": 0.0078,
    "right_m": -0.2985
   },
-  "lean_source_deg": 6.6,
-  "body_lean_source_deg": 3.8,
+  "lean_source_deg": 6.1,
+  "body_lean_source_deg": 3.9,
   "body_lean_deg": 0,
+  "body_roll_source_deg": -1.0,
   "lean_deg": 6,
   "contacts": {
    "plant_L": [
@@ -706,12 +715,12 @@
      0.089
     ],
     [
-     0.333,
-     0.378
+     0.267,
+     0.267
     ],
     [
-     0.644,
-     0.644
+     0.333,
+     0.378
     ],
     [
      0.711,
@@ -725,7 +734,7 @@
     ],
     [
      0.044,
-     0.089
+     0.067
     ],
     [
      0.2,
@@ -943,10 +952,10 @@
     0.297
    ]
   ],
-  "lean_source_deg": 28.8,
-  "body_lean_source_deg": -5.1,
+  "lean_source_deg": 29.1,
+  "body_lean_source_deg": -5.3,
   "body_lean_deg": null,
-  "lean_deg": 28.8,
+  "lean_deg": 29.1,
   "contacts": {
    "plant_L": [
     [
@@ -1152,10 +1161,10 @@
     0.1443
    ]
   ],
-  "lean_source_deg": 26.4,
-  "body_lean_source_deg": -3.6,
+  "lean_source_deg": 26.8,
+  "body_lean_source_deg": -3.8,
   "body_lean_deg": null,
-  "lean_deg": 26.4,
+  "lean_deg": 26.8,
   "contacts": {
    "plant_L": [
     [
@@ -1376,10 +1385,10 @@
     0.7944
    ]
   ],
-  "lean_source_deg": 27.9,
-  "body_lean_source_deg": -4.0,
+  "lean_source_deg": 28.8,
+  "body_lean_source_deg": -4.1,
   "body_lean_deg": null,
-  "lean_deg": 27.9,
+  "lean_deg": 28.8,
   "contacts": {
    "plant_L": [],
    "plant_R": []
@@ -1587,10 +1596,10 @@
     -0.8607
    ]
   ],
-  "lean_source_deg": 51.3,
-  "body_lean_source_deg": -6.9,
+  "lean_source_deg": 51.4,
+  "body_lean_source_deg": -7.0,
   "body_lean_deg": null,
-  "lean_deg": 51.3,
+  "lean_deg": 51.4,
   "contacts": {
    "plant_L": [],
    "plant_R": []

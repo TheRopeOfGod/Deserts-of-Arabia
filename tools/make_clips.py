@@ -63,7 +63,7 @@ def clip(name, **kw):
 
 # heading: 'travel' aligns net travel with forward; 'facing' aligns the hips' facing at the first frame.
 # ground: 'min' lowest toe over the clip, 'start' / 'end' contact height at that end, None = keep (ladder/hang).
-clip('idle', src='137_28', t0=29.0, t1=31.0, loop=True, heading='facing', ground='min', note='CMU "normal wait"; straightest window with relaxed hanging arms across 6 CMU idles')
+clip('idle', src='137_28', t0=29.0, t1=32.0, hold=30.0, loop=True, heading='facing', ground='min', note='CMU "normal wait"; straightest window with relaxed hanging arms across 6 CMU idles')
 clip('walk_f', src='35_01', cycle=True, heading='travel', ground='min')
 clip('walk_b', src='136_25', cycle=True, heading='facing', ground='min')
 clip('walk_side_src', src='141_33', t0=4.13, t1=5.03, loop=True, heading='facing', ground='min')
@@ -121,6 +121,10 @@ def build(name, spec):
         a = int(round(spec.get('t0', 0) * FPS))
         b = min(n - 1, int(round(spec.get('t1', n / FPS) * FPS)))
     idx = list(range(a, b + 1))
+    if spec.get('hold') is not None:
+        # held pose: one balanced frame repeated (breathing is layered on below) — avoids loop-smoothing drift
+        h = int(round(spec['hold'] * FPS))
+        idx = [h] * (b - a + 1)
     P0 = [Vector(d['rootPos'][i]) for i in idx]
     R = [Quaternion(d['rootRot'][i]) for i in idx]
     TR = [{k: Vector(v) for k, v in d['track'][i].items()} for i in idx]
@@ -161,20 +165,45 @@ def build(name, spec):
             pivot = Vector((P[i].x, P[i].y, 0))
             R[i] = Hi @ R[i]
             tr[i] = {k: pivot + Hi @ (v - pivot) for k, v in tr[i].items()}
+    # the hips' own axes (mean over the clip): lateral LAT, forward FWD (rest: LAT=+X, FWD=−Y)
+    LAT = Vector((0, 0, 0))
+    for i in range(len(P)):
+        x = R[i] @ Vector((1, 0, 0)); x.z = 0
+        LAT += x.normalized()
+    LAT.z = 0; LAT.normalize()
+    FWD = LAT.cross(Vector((0, 0, 1)))
     body = []
     for i in range(len(P)):
         mid = (tr[i]['foot.L'] + tr[i]['foot.R']) * 0.5
         v = P[i] - mid
-        body.append(math.degrees(math.atan2(-v.y, v.z)))
+        body.append(math.degrees(math.atan2(v.dot(FWD), v.z)))
     body_lean = sum(body) / len(body)
     # Whole-body pitch: put the hips back over the feet (CMU reference poses carry a forward pitch
     # that tips the entire figure like a plank). Rotate about the hips so the legs swing under him.
     if name in BODY_LEAN:
         th = -math.radians(body_lean - BODY_LEAN[name])
-        Rx = Quaternion((1, 0, 0), th)
+        Rx = Quaternion(LAT, th)
         for i in range(len(P)):
             R[i] = Rx @ R[i]
             tr[i] = {k: P[i] + Rx @ (v - P[i]) for k, v in tr[i].items()}
+    # Side-to-side: centre the hips over the feet (CMU idles rest the weight on one leg, tipping him sideways)
+    if name in BODY_LEAN:
+        # sideways = the hips' own lateral axis (hips may be turned relative to the feet / clip heading)
+        lat = LAT
+        fwd_ax = Vector((0, 0, 1)).cross(lat)
+        rolls = []
+        for i in range(len(P)):
+            mid = (tr[i]['foot.L'] + tr[i]['foot.R']) * 0.5
+            v = P[i] - mid
+            rolls.append(math.atan2(v.dot(lat), v.z))
+        mr = sum(rolls) / len(rolls)
+        Ry = Quaternion(fwd_ax, -mr)  # +angle about fwd tips the body toward +lat
+        for i in range(len(P)):
+            R[i] = Ry @ R[i]
+            tr[i] = {k: P[i] + Ry @ (v - P[i]) for k, v in tr[i].items()}
+        meta_roll = round(math.degrees(mr), 1)
+    else:
+        meta_roll = None
     meta_body = (round(body_lean, 1), BODY_LEAN.get(name))
     duration = (len(idx) - 1) / FPS
     srcname = spec['src'].replace('_mirror', '')
@@ -219,15 +248,17 @@ def build(name, spec):
     leans = []
     for i in range(len(P)):
         v = tr[i]['neck01'] - P[i]
-        leans.append(math.degrees(math.atan2(-v.y, v.z)))  # forward = −Y after heading
+        leans.append(math.degrees(math.atan2(v.dot(FWD), v.z)))  # forward = −Y after heading
     mean_lean = sum(leans) / len(leans)
     meta['lean_source_deg'] = round(mean_lean, 1)
     meta['body_lean_source_deg'], meta['body_lean_deg'] = meta_body
+    if meta_roll is not None:
+        meta['body_roll_source_deg'] = meta_roll
     if spec.get('posture_key', name) in POSTURE:
         # Tilt pelvis + torso back about the hips and counter-rotate both thighs so the legs and feet stay
         # where they are. (Tilting only the upper spine arched the lower back and pushed the hips out.)
         corr = POSTURE[spec.get('posture_key', name)] - mean_lean  # + = lean further forward
-        Rx = Quaternion((1, 0, 0), math.radians(corr))  # +θ about +X tilts the head toward −Y (forward)
+        Rx = Quaternion(LAT, math.radians(corr))  # +θ about +X tilts the head toward −Y (forward)
         for i in range(len(P)):
             r_old = R[i]
             r_new = Rx @ r_old
@@ -241,6 +272,19 @@ def build(name, spec):
         meta['lean_deg'] = POSTURE[spec.get('posture_key', name)]
     else:
         meta['lean_deg'] = round(mean_lean, 1)
+    if spec.get('hold') is not None:
+        n_ = len(locs)
+        for i in range(n_):
+            ph = 2 * math.pi * i / (n_ - 1)
+            for bn, amp in (('spine03', 1.2), ('spine01', 0.8)):
+                if bn in locs[i]:
+                    locs[i][bn] = tuple(Quaternion(locs[i][bn]) @ Quaternion((1, 0, 0), math.radians(-amp * math.sin(ph))))
+            for side in ('L', 'R'):
+                bn = f'clavicle.{side}'
+                if bn in locs[i]:
+                    locs[i][bn] = tuple(Quaternion(locs[i][bn]) @ Quaternion((0, 0, 1), math.radians(0.8 * math.sin(ph))))
+            P[i] = P[i] + Vector((0, 0, 0.003 * math.sin(ph)))
+        meta['note'] = (meta.get('note', '') + '; held balanced frame + procedural breathing').lstrip('; ')
     if meta['loop']:
         def fix(seq_q):
             q0, q1 = seq_q[0], seq_q[-1]
@@ -256,6 +300,10 @@ def build(name, spec):
         dz = P[-1] - P[0]
         for i in range(len(P)):
             P[i] = P[i] - dz * (i / (len(P) - 1))
+    if os.environ.get('DBG') == name:
+        for i in (0, len(P) // 2):
+            mid = (tr[i]['foot.L'] + tr[i]['foot.R']) * 0.5
+            print('DBG', name, i, 'yaw', round(math.degrees(facing_yaw(R[i])), 1), 'P', tuple(round(c, 3) for c in P[i]), 'footL', tuple(round(c, 3) for c in tr[i]['foot.L']), 'footR', tuple(round(c, 3) for c in tr[i]['foot.R']), 'LAT', tuple(round(c, 3) for c in LAT))
     trd = [{k: tuple(v) for k, v in t.items()} for t in tr]
     meta['contacts'] = {}
     if not spec.get('vertical'):

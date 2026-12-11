@@ -38,7 +38,9 @@ JOINT_VEC = {  # target bone → (target child joint, source child joint)
     'lowerarm01.L': ('wrist.L', 'LeftHand'), 'lowerarm01.R': ('wrist.R', 'RightHand'),
     'clavicle.L': ('upperarm01.L', 'LeftArm'), 'clavicle.R': ('upperarm01.R', 'RightArm'),
 }
-DELTA = {'root', 'spine05', 'spine03', 'spine01', 'neck01', 'neck03', 'head'}
+# clavicles: CMU shoulder joints sit higher than Sami's, so direction-matching them hiked his shoulders
+# (6–10 cm shrug); keep his rest collarbones and copy only the motion
+DELTA = {'root', 'spine05', 'spine03', 'spine01', 'neck01', 'neck03', 'head', 'clavicle.L', 'clavicle.R'}
 # Spine sagittal clean-up: CMU performers walk with a hollow lower back / chest out (extension).
 # Keep a fraction of backward extension per spine bone, keep forward flexion and all twist / side bend.
 SPINE_EXT_KEEP = {'spine05': 0.0, 'spine03': 0.0, 'spine01': 0.1, 'neck01': 0.1, 'neck03': 0.1, 'head': 0.15}

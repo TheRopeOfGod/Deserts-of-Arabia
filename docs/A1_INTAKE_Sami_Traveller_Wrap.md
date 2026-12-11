@@ -106,3 +106,13 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
 - **Lean metric (make_clips.py):** now measured on the chest line, hips → base of neck. Sami's rest pose is 7.9°. Targets: idle 7, walk 8, jog 12, sprint 17.
 - **Idle source:** changed to CMU 137_28 "normal wait", 29–31 s. The previous source (111_28) had hands on hips with elbows out. The new window was chosen by a score that combines leg straightness and relaxed hanging arms across 6 CMU idles.
 - **Evidence:** evidence/a1/posture_fix_v3.png. 67 pass · 0 fail · 7 unverified; check_rig all pass.
+
+### Fourth round (2026-12-11): "not standing straight", "shoulders up in the air"
+- **Shrug:**
+  - CMU shoulder joints sit higher than Sami's, so direction-matching his collarbones lifted his shoulders 6–10 cm in every clip.
+  - Collarbones now keep his rest shape and copy only the motion (delta method). Shoulders sit 8–12 cm below the base of the neck, against 10.3 cm in his rest pose.
+- **Sideways tilt:**
+  - The idle actor rested on one leg and turned his hips about 10° during the window. Loop smoothing of a non-cyclic standing window also bent the legs.
+  - Idle is now one balanced frame (CMU 137_28 at 30.0 s) held with procedural breathing: chest ±1.2°, collarbones ±0.8°, hips ±3 mm.
+  - The forward and sideways corrections now use the hips' own axes. Hip roll is 0.0° in idle and ≤2° in locomotion.
+- **Evidence:** evidence/a1/idle_three_views.png. 67 pass, check_rig all pass.
