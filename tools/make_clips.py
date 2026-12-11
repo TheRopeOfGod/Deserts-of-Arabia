@@ -63,7 +63,7 @@ def clip(name, **kw):
 
 # heading: 'travel' aligns net travel with forward; 'facing' aligns the hips' facing at the first frame.
 # ground: 'min' lowest toe over the clip, 'start' / 'end' contact height at that end, None = keep (ladder/hang).
-clip('idle', src='111_28', t0=13.8, t1=15.8, loop=True, heading='facing', ground='min', note='straightest standing window across 6 CMU idles')
+clip('idle', src='137_28', t0=29.0, t1=31.0, loop=True, heading='facing', ground='min', note='CMU "normal wait"; straightest window with relaxed hanging arms across 6 CMU idles')
 clip('walk_f', src='35_01', cycle=True, heading='travel', ground='min')
 clip('walk_b', src='136_25', cycle=True, heading='facing', ground='min')
 clip('walk_side_src', src='141_33', t0=4.13, t1=5.03, loop=True, heading='facing', ground='min')
@@ -92,9 +92,9 @@ BODY_LEAN = {  # target mean lean of hips over the feet (deg, forward +); natura
     'idle': 1, 'walk_f': 2, 'walk_b': 1, 'walk_side_src': 1, 'walk_side_mirror': 1, 'pivot_l': 1, 'pivot_r': 1,
     'jog_f': 5, 'sprint_f': 8, 'ledge_reach': 1, 'hang': 0, 'rise': 3, 'fall': 3, 'land_soft': 3,
 }
-POSTURE = {  # target mean forward lean of head over hips (deg). Sami's upright rest pose = 9.4°.
-    'idle': 8, 'walk_f': 10, 'walk_b': 8, 'walk_side_src': 9, 'walk_side_mirror': 9, 'pivot_l': 9, 'pivot_r': 9,
-    'jog_f': 13, 'sprint_f': 16, 'crouch_idle': 28, 'crouch_walk': 28, 'hang': 6, 'ledge_reach': 8,
+POSTURE = {  # target mean forward lean of the chest line (hips → base of neck), deg. Sami's rest pose = 7.9°.
+    'idle': 7, 'walk_f': 8, 'walk_b': 7, 'walk_side_src': 7, 'walk_side_mirror': 7, 'pivot_l': 7, 'pivot_r': 7,
+    'jog_f': 12, 'sprint_f': 17, 'crouch_idle': 28, 'crouch_walk': 28, 'hang': 6, 'ledge_reach': 7,
     'rise': 12, 'fall': 12, 'land_soft': 14,
 }
 STAND_HIP = (W @ arm.data.bones['root'].matrix_local).translation.z - 0.01
@@ -218,7 +218,7 @@ def build(name, spec):
     # posture: CMU performers hunch; tilt the upper body back at the base of the spine (legs untouched)
     leans = []
     for i in range(len(P)):
-        v = tr[i]['head'] - P[i]
+        v = tr[i]['neck01'] - P[i]
         leans.append(math.degrees(math.atan2(-v.y, v.z)))  # forward = −Y after heading
     mean_lean = sum(leans) / len(leans)
     meta['lean_source_deg'] = round(mean_lean, 1)

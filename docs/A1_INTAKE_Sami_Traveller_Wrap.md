@@ -94,3 +94,15 @@ Climbs, mantles, vaults, drops, takeoff and hard landing keep their captured lea
   - Space on a wall leaps 0.9 m up, capped so his hands stop at the top edge; at the top it pulls him up.
   - Tops too thin to stand on (the 0.4 m walls) are climbed over, and he drops on the far side. The landing spot must be supported across his footprint, not just a corner, so he no longer perches on edges.
 - **Tests:** 67 pass · 0 fail · 7 unverified. New: M06-leap and M06-over.
+
+### Third round (2026-12-11): "arch like Raheem Sterling", also when walking/running
+- **Cause:** the mocap spine carried a hollow lower back and chest-out extension (idle: about 63° summed over three spine bones). The lean was also measured to the head, which pokes forward in CMU data, so the correction tipped the chest back to compensate.
+- **Spine fix (retarget_extract.py):**
+  - Each spine, neck and head bone's local rotation is split into a sagittal pitch about the character's lateral axis plus the rest of the rotation.
+  - Backward extension is reduced to 0–15% on every clip.
+  - Upright clips (stand, walk, run, pivot, jump, soft land) also keep only 15–30% of forward flexion, so the back holds Sami's own rest shape.
+  - Crouch, climb, mantle and hard-landing clips keep their forward bend.
+  - Twist and side bend are untouched.
+- **Lean metric (make_clips.py):** now measured on the chest line, hips → base of neck. Sami's rest pose is 7.9°. Targets: idle 7, walk 8, jog 12, sprint 17.
+- **Idle source:** changed to CMU 137_28 "normal wait", 29–31 s. The previous source (111_28) had hands on hips with elbows out. The new window was chosen by a score that combines leg straightness and relaxed hanging arms across 6 CMU idles.
+- **Evidence:** evidence/a1/posture_fix_v3.png. 67 pass · 0 fail · 7 unverified; check_rig all pass.

@@ -39,6 +39,14 @@ JOINT_VEC = {  # target bone → (target child joint, source child joint)
     'clavicle.L': ('upperarm01.L', 'LeftArm'), 'clavicle.R': ('upperarm01.R', 'RightArm'),
 }
 DELTA = {'root', 'spine05', 'spine03', 'spine01', 'neck01', 'neck03', 'head'}
+# Spine sagittal clean-up: CMU performers walk with a hollow lower back / chest out (extension).
+# Keep a fraction of backward extension per spine bone, keep forward flexion and all twist / side bend.
+SPINE_EXT_KEEP = {'spine05': 0.0, 'spine03': 0.0, 'spine01': 0.1, 'neck01': 0.1, 'neck03': 0.1, 'head': 0.15}
+# Upright sources (stand / walk / run / jump): flatten the sagittal curve both ways so his back keeps
+# Sami's own rest shape; the overall torso lean is set later in make_clips by tilting the pelvis.
+UPRIGHT = {'111_28', '137_28', '35_01', '136_25', '141_33', '35_17', '09_01', '69_16', '69_18', '49_04', '16_01'}
+SPINE_FLEX_KEEP_UPRIGHT = {'spine05': 0.15, 'spine03': 0.15, 'spine01': 0.2, 'neck01': 0.3, 'neck03': 0.3, 'head': 0.3}
+SPINE_STATS = {}
 TRACK = ['foot.L', 'foot.R', 'toe1-1.L', 'toe1-1.R', 'toe3-1.L', 'toe3-1.R', 'wrist.L', 'wrist.R', 'head', 'root', 'upperleg01.L', 'upperleg01.R', 'lowerleg01.L', 'lowerleg01.R', 'neck01']
 
 bones = arm.data.bones
@@ -164,6 +172,27 @@ for job in JOBS:
                 else:
                     Lrot = base.to_3x3().inverted() @ Darm
                     q = Lrot.to_quaternion()
+                    if n in SPINE_EXT_KEEP:
+                        # character lateral axis (world): rest facing is -Y, so lateral = +X turned by the hips' yaw
+                        rq = W.to_quaternion() @ M['root'].to_quaternion()
+                        xf = rq @ Vector((1, 0, 0)); xf.z = 0
+                        lat_w = xf.normalized() if xf.length > 1e-6 else Vector((1, 0, 0))
+                        lat_l = (base.to_3x3().inverted() @ (Winv.to_3x3() @ lat_w)).normalized()
+                        # swing-twist: pitch part of q about lat_l (+ = forward flexion: head toward -Y)
+                        proj = Vector((q.x, q.y, q.z)).dot(lat_l)
+                        tw = Quaternion((q.w, *(lat_l * proj))); tw.normalize()
+                        ang = 2 * math.atan2(proj, q.w)
+                        ang = (ang + math.pi) % (2 * math.pi) - math.pi
+                        rest_part = q @ tw.inverted()
+                        k = SPINE_EXT_KEEP[n]
+                        if ang < 0:
+                            new_ang = ang * k
+                        elif cid in UPRIGHT:
+                            new_ang = ang * SPINE_FLEX_KEEP_UPRIGHT[n]
+                        else:
+                            new_ang = ang
+                        SPINE_STATS.setdefault(n, []).append(math.degrees(ang))
+                        q = rest_part @ Quaternion(lat_l, new_ang)
                     local[n] = q
                     M[n] = base @ q.to_matrix().to_4x4()
             else:
@@ -173,5 +202,7 @@ for job in JOBS:
         res['local'].append({n: tuple(q) for n, q in local.items() if n != 'root'})
         res['track'].append({n: tuple(W @ M[n].translation) for n in TRACK})
     pickle.dump(res, open(os.path.join(CACHE, f"{cid}{'_mirror' if mirror else ''}.pkl"), 'wb'))
+    print('SPINE', job, {k: round(sum(v) / len(v), 1) for k, v in SPINE_STATS.items()})
+    SPINE_STATS.clear()
     print('DONE', job, len(frames), 'samples scale', round(scale, 4))
     bpy.data.objects.remove(src, do_unlink=True)
