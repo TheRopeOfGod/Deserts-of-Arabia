@@ -81,9 +81,9 @@ export const ladders: LadderAnchor[] = [];
 export const rockChains: RockHoldChain[] = [];
 export const doors: DoorDef[] = [];
 
-const box = (id: string, center: Vec3, half: Vec3, tag?: BoxFixture['tag'], color = PLASTER, rotY?: number) =>
+export const box = (id: string, center: Vec3, half: Vec3, tag?: BoxFixture['tag'], color = PLASTER, rotY?: number) =>
   fixtures.push({ kind: 'box', id, center, half, tag, color, rotY });
-const label = (text: string, at: Vec3, sub?: string) => labels.push({ text, at, sub });
+export const label = (text: string, at: Vec3, sub?: string) => labels.push({ text, at, sub });
 
 // Ground: top surface at y = 0.
 box('ground', [10, -0.5, 0], [45, 0.5, 45], 'ground', 0xcbb994);

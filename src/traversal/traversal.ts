@@ -197,6 +197,19 @@ export class Traversal {
         this.start({ kind: 'ladder-attach', dur: PATHS.ladderAttachS, path: [sole, spot], weights: [1], anchorId: l.id, lipY: l.top[1], n: fn, hands: null, hangSole: null, ladder: l, label: l.id });
         return true;
       }
+      // from the top: standing on the roof by the ladder, facing out over the edge → swing onto it
+      const inner = { x: l.top[0] - fn.x * 0.7, z: l.top[2] - fn.z * 0.7 };
+      const dTop = Math.hypot(sole.x - inner.x, sole.z - inner.z);
+      const facingOut = Math.sin(t.yaw) * fn.x + Math.cos(t.yaw) * fn.z;
+      if (Math.abs(sole.y - l.top[1]) < 0.3 && dTop < 0.9 && facingOut >= Math.cos((40 * Math.PI) / 180)) {
+        const off = CAPSULE.radius + CAPSULE.skin + 0.08;
+        const edge: Pt = { x: l.top[0] + fn.x * off, y: l.top[1] + CAPSULE.skin + 0.02, z: l.top[2] + fn.z * off };
+        const spotTop: Pt = { x: edge.x, y: l.top[1] - 1.6, z: edge.z };
+        if (!this.sweep(sole, edge, false) && !this.sweep(edge, spotTop, false)) {
+          this.start({ kind: 'ladder-attach', dur: 0.7, path: [sole, edge, spotTop], weights: [0.45, 0.55], anchorId: l.id, lipY: l.top[1], n: fn, hands: null, hangSole: null, ladder: l, label: `${l.id} (from top)` });
+          return true;
+        }
+      }
     }
     // 2) low vault
     if (this.tryVault(t)) return true;

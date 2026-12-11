@@ -3,6 +3,8 @@ import { ConvexGeometry } from 'three/examples/jsm/geometries/ConvexGeometry.js'
 import plasterUrl from '../../production/06_Textures/Chalk_Plaster.png?url';
 import { CAPSULE } from '../config/movement';
 import { fixtures, labels, ladders, ledges, rockChains, doors as doorDefs, STRIP, type Fixture } from '../simulation/course';
+import { MAP, decor } from '../simulation/reedbank';
+import { buildDecor } from './decor';
 import type { YardWorld } from '../simulation/world';
 
 const ROUGH = 0.9; // Material_Notes: plaster roughness 0.9, metalness 0
@@ -144,7 +146,7 @@ export class YardScene {
         const [hx, hy, hz] = f.half;
         const g = new THREE.BoxGeometry(hx * 2, hy * 2, hz * 2);
         metricBoxUV(g, hx * 2, hy * 2, hz * 2);
-        const m = new THREE.Mesh(g, f.tag === 'ground' ? matFor(0xffffff, grid) : matFor(f.color ?? 0xd8cdb8));
+        const m = new THREE.Mesh(g, f.tag === 'ground' && MAP !== 'reedbank' ? matFor(0xffffff, grid) : matFor(f.color ?? 0xd8cdb8));
         m.position.set(...f.center);
         m.rotation.y = f.rotY ?? 0;
         m.castShadow = f.tag !== 'ground';
@@ -180,16 +182,22 @@ export class YardScene {
     // Ladder rungs (visual only; collision is the ladder box)
     for (const l of ladders) {
       const mat = new THREE.MeshStandardMaterial({ color: 0x8a6a48, roughness: 0.85 });
+      const axis = new THREE.Vector3(-l.faceNormal[2], 0, l.faceNormal[0]).normalize(); // rungs run along the wall
       for (let y = l.rungSpacing; y < l.top[1]; y += l.rungSpacing) {
         const r = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.5), mat);
-        r.rotation.x = Math.PI / 2;
-        r.position.set(l.bottom[0] - 0.03, y, l.bottom[2]);
+        r.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), axis);
+        r.position.set(l.bottom[0] - l.faceNormal[0] * 0.03, y, l.bottom[2] - l.faceNormal[2] * 0.03);
         s.add(r);
       }
     }
 
+    if (MAP === 'reedbank') {
+      buildDecor(s, decor);
+      s.background = new THREE.Color(0xd9dfd8);
+      s.fog = new THREE.Fog(0xd9dfd8, 60, 170);
+    }
     // Strip markers
-    for (const [x, txt] of [
+    for (const [x, txt] of MAP === 'reedbank' ? [] : [
       [STRIP.start[0], '0 m'],
       [STRIP.end[0], '10 m'],
     ] as const) {

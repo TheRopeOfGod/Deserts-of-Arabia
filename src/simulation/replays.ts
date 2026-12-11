@@ -1,5 +1,6 @@
 import { ALLEY, CLIMB_X, CORNER_BLOCK, CRAWL_GAP, POOL, LIPS, NARROW_STAIR, RAMP_RISE, RAMP_X0, RAMPS, STEPS, TUNNEL } from './course';
 import type { Replay } from './replay';
+import villageRoute from './village_route.json';
 
 const E = Math.PI / 2; // facing / camera yaw toward +X
 const W = -Math.PI / 2;
@@ -403,5 +404,15 @@ REPLAYS.push({
     ],
   });
 }
+
+// Reedbank route (recorded by tests/village.ts with waypoint steering; play with ?map=reedbank)
+REPLAYS.push({
+  id: 'village_route',
+  title: 'Reedbank: market lane → shop stair → shop roof → plank bridge → workshop roof → ladder → lane (67,59)',
+  start: { pos: [16, 0, 72], yaw: Math.PI },
+  camYaw: Math.PI,
+  camPitch: 0.3,
+  segs: (villageRoute as Replay['segs']).map((s) => ({ ...s, camPitch: 0.3 })),
+});
 
 export const replayById = (id: string) => REPLAYS.find((r) => r.id === id);

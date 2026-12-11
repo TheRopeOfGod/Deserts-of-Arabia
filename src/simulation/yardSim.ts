@@ -107,8 +107,9 @@ export class YardSim {
     const s = this.motor.sole;
     const f = { x: Math.sin(this.motor.yaw), z: Math.cos(this.motor.yaw) };
     for (const d of this.yard.doors) {
-      const cx = d.def.hinge[0],
-        cz = d.def.hinge[2] + d.def.width / 2;
+      // leaf centre when closed: the leaf runs from the hinge along (sin closedYaw, cos closedYaw)
+      const cx = d.def.hinge[0] + Math.sin(d.def.closedYaw) * (d.def.width / 2),
+        cz = d.def.hinge[2] + Math.cos(d.def.closedYaw) * (d.def.width / 2);
       const dx = cx - s.x,
         dz = cz - s.z;
       const dist = Math.hypot(dx, dz);

@@ -9,7 +9,7 @@ with sync_playwright() as p:
     pg = b.new_page(viewport={"width": 1280, "height": 720})
     errs = []
     pg.on("pageerror", lambda e: errs.append(str(e)))
-    pg.goto(base + f"?capture=1&view={view}&collision={'1' if coll=='on' else '0'}&overlay={'1' if coll=='on' else '0'}", wait_until="load")
+    pg.goto(base + f"?map={os.environ.get('DOA_MAP', 'yard')}&capture=1&view={view}&collision={'1' if coll=='on' else '0'}&overlay={'1' if coll=='on' else '0'}", wait_until="load")
     pg.wait_for_function("window.__doa && window.__doa.ready", timeout=60000)
     pg.evaluate(f"__doa.startReplay('{replay}')")
     t = 0.0; k = 0

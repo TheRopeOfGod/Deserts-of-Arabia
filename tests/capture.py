@@ -20,7 +20,7 @@ with sync_playwright() as p:
     b = p.chromium.launch(executable_path=CHROME, headless=True, args=ARGS)
     pg = b.new_page(viewport={"width": 1280, "height": 720})
     on = coll == "on"
-    pg.goto(base + f"?capture=1&view={view}&collision={'1' if on else '0'}&overlay={'1' if on else '0'}", wait_until="load")
+    pg.goto(base + f"?map={os.environ.get('DOA_MAP', 'yard')}&capture=1&view={view}&collision={'1' if on else '0'}&overlay={'1' if on else '0'}", wait_until="load")
     pg.wait_for_function("window.__doa && window.__doa.ready", timeout=60000)
     dur = pg.evaluate(f"__doa.replays.find(r => r.id === '{replay}').duration")
     if limit: dur = min(dur, limit)

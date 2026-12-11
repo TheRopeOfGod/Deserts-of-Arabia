@@ -6,6 +6,7 @@ import { CAMERA, DT } from './config/movement';
 import { LiveInput, loadSettings, saveSettings, DEFAULT_KEYS, type Action } from './input/liveInput';
 import { neutralIntent, type Intent } from './input/intent';
 import { queryLedge, type LedgeResult } from './traversal/ledgeQuery';
+import { MAP } from './simulation/reedbank'; // must run before the world is built: ?map=reedbank swaps the yard for the village
 import { SPAWN } from './simulation/course';
 import { initPhysics, QUERY_WORLD } from './simulation/world';
 import { YardSim } from './simulation/yardSim';

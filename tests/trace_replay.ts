@@ -1,3 +1,4 @@
+import '../src/simulation/reedbank'; // honours DOA_MAP=reedbank
 import { initPhysics } from '../src/simulation/world';
 import { YardSim } from '../src/simulation/yardSim';
 import { ReplayDriver } from '../src/simulation/replayDriver';
