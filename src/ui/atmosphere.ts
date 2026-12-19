@@ -13,6 +13,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 
 export type Gfx = 'high' | 'low';
 export function loadGfx(): Gfx {
@@ -53,29 +54,27 @@ const GradeShader = {
     void main() {
       vec3 c = texture2D(tDiffuse, vUv).rgb;
       float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // muted: pull saturation down, more so in greens/blues (sun-bleached land, pale sky)
-      float sat = mix(0.82, 0.62, uDust);
-      vec3 grey = vec3(l);
-      c = mix(grey, c, sat);
-      c.b = mix(c.b, l * 0.92, 0.18 * (1.0 - uNight));
-      // warm the mids and lift the shadows slightly toward dust brown
-      vec3 dustTone = vec3(1.06, 0.98, 0.86);
-      c *= mix(vec3(1.0), dustTone, 0.55 * (1.0 - uNight));
-      c *= mix(vec3(1.0), vec3(1.1, 0.94, 0.74), uDust * 0.65); // dust: everything goes brown
-      c += vec3(0.010, 0.007, 0.003) * (1.0 - uNight);
-      // contrast around a mid grey in log space
+      // vibrance: lift the quieter colours most, leave already-saturated ones alone
+      float mx = max(c.r, max(c.g, c.b)), mn = min(c.r, min(c.g, c.b));
+      float sat = (mx - mn) / max(mx, 1e-4);
+      c = mix(vec3(l), c, 1.0 + 0.28 * (1.0 - sat) * (1.0 - uNight));
+      // split tone: cool teal shadows, warm golden highlights (a sunlit desert's natural contrast)
+      float hl = smoothstep(0.05, 0.6, l);
+      vec3 tone = mix(vec3(0.9, 0.98, 1.1), vec3(1.07, 1.0, 0.88), hl);
+      c *= mix(vec3(1.0), tone, 0.85 * (1.0 - uNight));
+      // dust storms turn everything brown
+      c *= mix(vec3(1.0), vec3(1.1, 0.94, 0.74), uDust * 0.65);
+      // gentle S-curve in log space
       vec3 lc = log2(max(c, vec3(1e-5)));
-      lc = (lc + 2.5) * 1.07 - 2.5;
+      lc = (lc + 2.4) * 1.1 - 2.4;
       c = exp2(lc);
-      // night: cool and slightly desaturated
-      c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.78, 0.88, 1.12), 0.45 * uNight);
-      // vignette
+      // night: cool moonlight
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.6, 0.1))) * vec3(0.72, 0.86, 1.2), 0.4 * uNight);
       vec2 d = vUv - 0.5;
       d.x *= uRes.x / uRes.y;
-      c *= 1.0 - 0.32 * smoothstep(0.35, 1.05, length(d));
-      // grain (luma-weighted, fine)
+      c *= 1.0 - 0.22 * smoothstep(0.45, 1.1, length(d));
       float g = hash(vUv * uRes + fract(uTime) * 97.0) - 0.5;
-      c *= 1.0 + g * 0.045;
+      c *= 1.0 + g * 0.025;
       gl_FragColor = vec4(c, 1.0);
     }`,
 };
@@ -92,16 +91,16 @@ export class Atmosphere {
   constructor(private scene: THREE.Scene, private renderer: THREE.WebGLRenderer, private camera: THREE.PerspectiveCamera, public gfx: Gfx) {
     this.sky.scale.setScalar(180);
     const u = this.sky.material.uniforms;
-    u.turbidity.value = 6.5;
-    u.rayleigh.value = 1.35;
+    u.turbidity.value = 3.6;
+    u.rayleigh.value = 2.1;
     u.mieCoefficient.value = 0.0045;
     u.mieDirectionalG.value = 0.8;
-    u.cloudCoverage.value = 0.16; // a few high wisps; a desert sky is mostly clear
-    u.cloudDensity.value = 0.25;
+    u.cloudCoverage.value = 0.32; // drifting fair-weather clouds give the sky life
+    u.cloudDensity.value = 0.45;
     // the Preetham sky is far brighter than the lit scene: scale it to sit with the land, and cap the sun disc
     // so bloom gets a hot spot, not a white-out
     const sm = this.sky.material as THREE.ShaderMaterial;
-    sm.uniforms.uSkyGain = { value: 0.3 };
+    sm.uniforms.uSkyGain = { value: 0.34 };
     sm.fragmentShader = 'uniform float uSkyGain;\n' + sm.fragmentShader.replace('gl_FragColor = vec4( texColor, 1.0 );', 'vec3 sc = texColor * uSkyGain; float pk = max( max( sc.r, sc.g ), sc.b ); sc *= ( 1.0 + pk * 0.06 ) / ( 1.0 + pk * 0.55 ); gl_FragColor = vec4( sc, 1.0 );');
     (this.sky.material as THREE.ShaderMaterial).depthWrite = false;
     this.sky.frustumCulled = false;
@@ -146,7 +145,12 @@ export class Atmosphere {
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: 4 });
     this.composer = new EffectComposer(r, rt);
     this.composer.addPass(new RenderPass(this.scene, this.camera));
-    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.12, 0.3, 2.4);
+    // ambient occlusion: contact shadow in corners, under eaves, between rocks — depth the flat light lacked
+    const ao = new GTAOPass(this.scene, this.camera, size.x, size.y);
+    ao.blendIntensity = 0.75;
+    ao.updateGtaoMaterial({ radius: 0.6, distanceExponent: 1.5, thickness: 1.2, scale: 1, samples: 12 });
+    this.composer.addPass(ao);
+    this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.18, 0.4, 1.9);
     this.composer.addPass(this.bloom);
     this.grade = new ShaderPass(GradeShader);
     this.composer.addPass(this.grade);
@@ -179,13 +183,13 @@ export class Atmosphere {
     this.t += dt;
     const u = this.sky.material.uniforms;
     u.sunPosition.value.copy(sunDir);
-    u.turbidity.value = 6.5 + dust * 6;
-    u.rayleigh.value = THREE.MathUtils.lerp(1.35, 0.6, dust);
+    u.turbidity.value = 3.6 + dust * 8;
+    u.rayleigh.value = THREE.MathUtils.lerp(2.1, 0.7, dust);
     this.sky.position.copy(this.camera.position);
     // horizon colour for the haze: warm dust by day, amber at dusk, blue-black at night
     const el = Math.max(0, sunDir.y);
     const dusk = THREE.MathUtils.clamp(1 - el * 4, 0, 1) * (daylight > 0.02 ? 1 : 0);
-    this.horizon.setRGB(0.74, 0.69, 0.6).lerp(new THREE.Color(0.85, 0.55, 0.32), dusk * 0.7);
+    this.horizon.setRGB(0.68, 0.76, 0.86).lerp(new THREE.Color(0.95, 0.6, 0.36), dusk * 0.8); // blue aerial haze; amber at dusk
     this.horizon.lerp(new THREE.Color(0.55, 0.4, 0.26), dust * 0.9); // a dust storm is ochre-brown, not white
     this.horizon.multiplyScalar(Math.max(0.035, daylight));
     if (daylight < 0.1) this.horizon.lerp(new THREE.Color(0.02, 0.03, 0.06), 1 - daylight * 10);

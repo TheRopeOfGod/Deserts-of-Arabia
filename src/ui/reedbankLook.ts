@@ -162,7 +162,8 @@ export class ReedbankLook {
 
   /** Sky + image-based lighting from the HDRI (needs the renderer for PMREM). */
   attach(renderer: THREE.WebGLRenderer) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    // Neutral (Khronos PBR) tone mapping keeps hues and saturation (ACES greyed the warm colours out)
+    renderer.toneMapping = THREE.NeutralToneMapping;
     renderer.toneMappingExposure = 0.95;
     const pm = new THREE.PMREMGenerator(renderer);
     new RGBELoader().load(hdrUrl, (hdr) => {
@@ -638,7 +639,7 @@ export class ReedbankLook {
     const frond = card(frondUrl, 0.4),
       frondDead = card(frondDeadUrl, 0.4),
       reedM = card(reedsUrl, 0.35),
-      grassM = card(grassUrl, 0.35, 0x9c8f72),
+      grassM = card(grassUrl, 0.35, 0xb0a76a),
       leafM = card(leafUrl, 0.35);
     const items = decor.filter((d) => d.kind === 'palm' || d.kind === 'tree' || d.kind === 'reeds');
     for (const d of items) {

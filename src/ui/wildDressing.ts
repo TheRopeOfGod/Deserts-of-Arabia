@@ -148,8 +148,8 @@ export class WildDressing {
       t.colorSpace = THREE.SRGBColorSpace;
       return new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.45, alphaToCoverage: true, side: THREE.DoubleSide, color: tint, roughness: 1, envMapIntensity: 0.4 });
     };
-    const shrubMat = mk(o.leafUrl, 0xc2bd8e); // dusty saltbush green
-    const grassMat = mk(o.grassUrl, 0xb3a07a);
+    const shrubMat = mk(o.leafUrl, 0xb9c784); // saltbush green
+    const grassMat = mk(o.grassUrl, 0xc8b874);
     const shrubGeo = cardGeometry(1.1, 0.75, 3);
     const grassGeo = cardGeometry(0.8, 0.45, 2);
     const shrubs: THREE.Matrix4[] = [],

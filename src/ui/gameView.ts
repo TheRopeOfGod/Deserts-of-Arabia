@@ -177,6 +177,7 @@ export class GameView {
   lamps: THREE.PointLight[] = [];
   stars: THREE.Points;
   dayLight = 1;
+  private skyFill?: THREE.HemisphereLight;
   readonly skySun = new THREE.Vector3(0, 1, 0);
   private camp = new THREE.Group();
   private fireLight = new THREE.PointLight(0xff8a3a, 0, 10, 1.5);
@@ -335,11 +336,18 @@ export class GameView {
     }
     if (s.day) sunOffset.copy(s.dir).multiplyScalar(45);
     else sunOffset.set(-20, 35, -15); // moon high in the north-west
-    sun.intensity = s.day ? 3.2 * L : 0.35;
-    sun.color.setRGB(1, 0.94 - dusk * 0.25, 0.84 - dusk * 0.45);
+    // golden sun, deepening to amber at dusk; a cool blue sky fill from the hemisphere light gives coloured shadows
+    sun.intensity = s.day ? (3.4 + dusk * 0.6) * L : 0.35;
+    sun.color.setRGB(1, 0.9 - dusk * 0.22, 0.74 - dusk * 0.4);
+    if (!this.skyFill) {
+      this.skyFill = new THREE.HemisphereLight(0x8fb6ff, 0xc9915a, 0);
+      this.scene.add(this.skyFill);
+    }
+    this.skyFill.intensity = s.day ? 0.75 * L : 0.18;
+    this.skyFill.color.setHex(s.day ? 0x8fb6ff : 0x4a5d8c);
     if (!s.day) sun.color.setHex(0x9fb2e0);
     const sc = this.scene;
-    sc.environmentIntensity = 0.06 + 0.8 * L;
+    sc.environmentIntensity = 0.06 + 0.5 * L;
     sc.backgroundIntensity = 0.02 + 0.93 * L;
     renderer.toneMappingExposure = 0.95 + (1 - L) * 0.35;
     if (sc.fog) (sc.fog as THREE.Fog).color.setRGB(0.8 * L + 0.04, 0.83 * L + 0.05, 0.82 * L + 0.09);

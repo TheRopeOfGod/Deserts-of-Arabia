@@ -65,7 +65,7 @@ ${NOISE}`,
   vec3 sandT = tAnti(tSand, p.xz, 4.5, mixer);
   float sl = dot(sandT, vec3(0.33));
   float ripple = sin(p.x * 1.9 + p.z * 0.7 + tNoise(p.xz * 0.4) * 5.0) * 0.5 + 0.5;
-  vec3 sand = mix(vec3(0.6, 0.47, 0.33), vec3(0.7, 0.56, 0.4), sl) * (0.94 + 0.08 * ripple);
+  vec3 sand = mix(vec3(0.66, 0.47, 0.29), vec3(0.78, 0.58, 0.37), sl) * (0.93 + 0.1 * ripple); // warm apricot sand
   vec3 rocky = tAnti(tRocky, p.xz, 4.0, mixer) * vec3(1.06, 0.95, 0.84); // pull the green out
   vec3 rock = tTri(tRock, p, n, 5.0) * vec3(1.05, 0.93, 0.82);
   float sandW = wild * smoothstep(0.42, 0.66, big + (mid - 0.5) * 0.3) * (1.0 - smoothstep(0.03, 0.09, slope));
@@ -82,6 +82,6 @@ ${NOISE}`,
 }`,
       );
   };
-  m.customProgramCacheKey = () => 'doa-terrain-v2';
+  m.customProgramCacheKey = () => 'doa-terrain-v3';
   return m;
 }
