@@ -15,6 +15,7 @@ export interface Intent {
   slideSeq?: number; // stance key pressed while running
   dodgeSeq?: number; // Space double-tapped with a direction held
   parrySeq?: number; // left mouse button
+  strikeSeq?: number; // F: strike with the staff (combat)
   precision: boolean; // hold RMB: face camera focus, back/strafe speeds
   interact: boolean; // held state; edge = interact
   camYaw: number;

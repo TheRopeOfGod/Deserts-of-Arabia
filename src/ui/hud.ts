@@ -238,8 +238,10 @@ export class Hud {
       ${t('toggleSprint', 'Toggle sprint', 'Tap Shift to sprint instead of holding it')}
       ${t('subtitles', 'Subtitles and sound captions', 'Speech, knocks, splashes and calls appear as text')}
       ${t('reducedCamera', 'Reduced camera motion', 'Less camera sway and bob')}
+      <label class="tog">Sound volume <input type="range" min="0" max="100" step="5" data-vol value="${Math.round(((window as any).__doaSound?.volume ?? 0.8) * 100)}"></label>
+      <label class="tog">Graphics <select data-gfx><option value="high" ${(window as any).__doaAtmo?.gfx !== 'low' ? 'selected' : ''}>High (sky haze, bloom, colour grade)</option><option value="low" ${(window as any).__doaAtmo?.gfx === 'low' ? 'selected' : ''}>Low (faster on older laptops)</option></select></label>
       <label class="tog">Text size <select data-set="textScale">${[1, 1.25, 1.5].map((v) => `<option value="${v}" ${s.textScale === v ? 'selected' : ''}>${v * 100}%</option>`).join('')}</select></label>
-      <p class="fine">Keys can be remapped in the developer panel (F2). Controls: WASD move · mouse look · Shift sprint · Space jump · Ctrl crouch/prone/slide · E interact · I inventory · J journal · M map · Esc pause.</p>
+      <p class="fine">Keys can be remapped in the developer panel (F2). Controls: WASD move · mouse look · Shift sprint · Space jump · Ctrl crouch/prone/slide · left click parry · F strike · E interact · I inventory · J journal · M map · Esc pause.</p>
       <button data-a="settings-close">Back</button>`;
   }
 
@@ -650,6 +652,8 @@ export class Hud {
           this.lastPanelKey = '';
         }),
     );
+    P.querySelectorAll<HTMLInputElement>('[data-vol]').forEach((i) => (i.oninput = () => (window as any).__doaSound?.setVolume(Number(i.value) / 100)));
+    P.querySelectorAll<HTMLSelectElement>('[data-gfx]').forEach((i) => (i.onchange = () => (window as any).__doaAtmo?.setGfx(i.value)));
     P.querySelectorAll<HTMLInputElement>('[data-set]').forEach(
       (i) =>
         (i.onchange = () => {

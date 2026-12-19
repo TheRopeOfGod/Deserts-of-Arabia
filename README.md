@@ -14,7 +14,7 @@ npm run dev                      # http://localhost:5173/  → title screen (New
 npm run build && npm run preview # production build on http://localhost:4173/
 ```
 
-Click the game to capture the mouse. Esc pauses. Saves go to your browser (IndexedDB).
+Click the game to capture the mouse. Esc pauses. Saves go to your browser (IndexedDB). Settings (Esc → Settings) has sound volume and a graphics switch: High (sky haze, bloom, colour grade) or Low for older laptops; `?gfx=low` forces Low.
 
 | URL | What it opens |
 |---|---|
@@ -25,11 +25,12 @@ Click the game to capture the mouse. Esc pauses. Saves go to your browser (Index
 
 ## Controls
 
-WASD move · mouse look · Shift sprint · Q walk · Space jump · Ctrl tap crouch / hold prone / while sprinting slide · Space ×2 + direction dodge roll · left click parry · E interact (talk, doors, knock, boats, refill, rest, Ash) · I / Tab inventory · J journal · M map · Esc pause / close
+WASD move · mouse look · Shift sprint · Q walk · Space jump · Ctrl tap crouch / hold prone / while sprinting slide · Space ×2 + direction dodge roll · left click parry · F strike · E interact (talk, doors, knock, boats, refill, rest, Ash) · I / Tab inventory · J journal · M map · Esc pause / close
 
 - **Climb:** hold Shift+W into a wall (W/S up/down, A/D sideways, Space leap, Ctrl let go). Jump at a roof edge to catch it.
 - **Swim and dive:** walk into deep water; Ctrl dives, Space surfaces.
 - **Boats:** E beside a moored boat takes it (it's theft — people may see). W/S row, A/D turn, Shift hard strokes, E step ashore.
+- **Road fights:** robbers may block the road (more often at night, or when you carry a valuable delivery). Fight, pay or run. In a fight, watch for the **!** when a man raises his club: left click just before the blow parries it and staggers him, then F lands a heavy blow. Space ×2 + direction rolls clear. Nobody dies: beaten men run, and if you are beaten down you lose half your purse and wake later.
 - **Riding Ash:** untie him (E → take the lead rope), then E → mount. Q walk, W trot, Shift canter, hold Shift to gallop, E get down.
 
 Developer keys: F1 collision overlay · F2 settings and remapping · F3 developer HUD · F6 body switch.
@@ -38,7 +39,8 @@ Developer keys: F1 collision overlay · F2 settings and remapping · F3 develope
 
 ```bash
 npm test               # headless: movement (run.ts), village and boats (village.ts),
-                       # living village / survival / first delivery (living.ts), riding / wilderness / contracts / saves (journey.ts)
+                       # living village / survival / first delivery (living.ts), riding / wilderness / contracts / saves (journey.ts),
+                       # road combat (combat.ts)
 npm run test:browser   # headless Chrome checks
 ```
 
@@ -58,8 +60,10 @@ npm run test:browser   # headless Chrome checks
 
 ## Credits (all free)
 
-- **Characters and animation:** Quaternius — Universal Base Characters and the Universal Animation Library (CC0).
+- **Villagers and road bandits:** MakeHuman bodies via MPFB2 (CC0), rebuilt onto the villager skeleton by `tools/build_makehuman_villagers.py`.
+- **Animation:** Quaternius — Universal Animation Library (CC0); earlier villager bodies: Universal Base Characters (CC0).
 - **Motion capture:** CMU Graphics Lab Motion Capture Database (free for any use).
 - **Textures, HDRI and props:** Poly Haven (CC0). See `production/06_Textures/PolyHaven/CREDITS.md`.
+- **Sky, haze, colour grade and all sound:** made in code for this project (three.js Sky shader, Web Audio synthesis) — no sound files.
 
 Sami, the villagers' clothing and the animal stand-ins were built for this project; see the CREDITS files under `production/`.

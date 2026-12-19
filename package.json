@@ -6,7 +6,7 @@
     "dev": "vite",
     "build": "tsc --noEmit -p . && vite build",
     "preview": "vite preview --port 4173",
-    "test": "tsx tests/run.ts && tsx tests/village.ts && tsx tests/living.ts && tsx tests/journey.ts",
+    "test": "tsx tests/run.ts && tsx tests/village.ts && tsx tests/living.ts && tsx tests/journey.ts && tsx tests/combat.ts",
     "test:browser": "python3 -I tests/browser_check.py",
     "capture": "python3 -I tests/capture.py",
     "licenses": "node tests/licenses.mjs",

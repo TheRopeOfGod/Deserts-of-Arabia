@@ -12,7 +12,8 @@ import catUrl from '../../production/05_Animals/Standins/cat.glb?url';
 import type { Game } from '../game/game';
 import type { Npc } from '../game/npcs';
 import type { Animal } from '../game/animals';
-import { OUTFITS } from '../game/people';
+import { OUTFITS, type Outfit } from '../game/people';
+import type { Bandit } from '../game/combat';
 import { minuteOfDay } from '../game/state';
 
 const loader = new GLTFLoader();
@@ -33,8 +34,8 @@ class VillagerView {
   actions = new Map<string, THREE.AnimationAction>();
   current = '';
   head?: THREE.Object3D;
-  constructor(src: GLTF, clips: THREE.AnimationClip[], public npc: Npc) {
-    const o = OUTFITS[npc.def.id];
+  constructor(src: GLTF, clips: THREE.AnimationClip[], public npc: Npc, outfit?: Outfit) {
+    const o = outfit ?? OUTFITS[npc.def.id];
     const root = SkeletonUtils.clone(src.scene);
     const wear = new Set(o.wear);
     const covered = new Set<string>();
@@ -175,11 +176,16 @@ export class GameView {
   barks: HTMLElement;
   lamps: THREE.PointLight[] = [];
   stars: THREE.Points;
-  private dayLight = 1;
+  dayLight = 1;
+  readonly skySun = new THREE.Vector3(0, 1, 0);
   private camp = new THREE.Group();
   private fireLight = new THREE.PointLight(0xff8a3a, 0, 10, 1.5);
   private flame: THREE.Mesh;
   gateLeaf: THREE.Object3D | null = null;
+  /** road bandits (combat): same bodies and clips as the villagers, dark clothes, a club */
+  private banditViews = new Map<string, { v: VillagerView; club: THREE.Mesh }>();
+  private maleSrc?: GLTF;
+  private clips: THREE.AnimationClip[] = [];
   /** when riding: the horse follows the rider's interpolated pose */
   ridden: { pos: THREE.Vector3; yaw: number } | null = null;
   constructor(private game: Game, private scene: THREE.Scene) {
@@ -199,7 +205,7 @@ export class GameView {
       P.push(Math.cos(th) * r * 400, u * 400, Math.sin(th) * r * 400);
     }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
-    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    this.stars = new THREE.Points(g, new THREE.PointsMaterial({ color: 0xdfe6ff, size: 2.2, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, fog: false }));
     this.stars.renderOrder = -1;
     scene.add(this.stars);
     // oil lamps by the doors (on after dusk)
@@ -238,6 +244,8 @@ export class GameView {
       cl.tracks = cl.tracks.filter((t) => !/^root\.position$/.test(t.name));
       return cl;
     });
+    this.maleSrc = male;
+    this.clips = clips;
     for (const n of this.game.people.list) {
       const v = new VillagerView(OUTFITS[n.def.id].body === 'male' ? male : female, clips, n);
       this.scene.add(v.group);
@@ -250,6 +258,51 @@ export class GameView {
       this.animals.push(v);
     }
     this.ready = true;
+  }
+
+  private updateBandits(dt: number) {
+    const list = this.game.combat.bandits;
+    const ids = new Set(list.map((b) => b.id));
+    for (const [id, bv] of this.banditViews) if (!ids.has(id)) bv.v.group.visible = bv.club.visible = false;
+    list.forEach((b: Bandit, i) => {
+      let bv = this.banditViews.get(b.id);
+      if (!bv && b.state !== 'gone' && this.maleSrc) {
+        const outfit: Outfit = {
+          body: 'male',
+          wear: ['tunic', 'robe_knee', 'trousers', 'scarf', 'sash', 'beard'],
+          colors: { cloth_tunic: i ? 0x4a3f33 : 0x3b3128, cloth_robe: 0x2e2a24, cloth_trousers: 0x3a342c, cloth_head: i ? 0x3a2f24 : 0x1f1c19, cloth_sash: 0x5a2a20 },
+          skin: i ? 0x93613d : 0x8a5a38,
+        };
+        const v = new VillagerView(this.maleSrc, this.clips, { def: { id: b.id } } as unknown as Npc, outfit);
+        const club = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.035, 0.75, 7).translate(0, 0.3, 0), new THREE.MeshStandardMaterial({ color: 0x4e3826, roughness: 0.9 }));
+        club.castShadow = true;
+        this.scene.add(v.group, club);
+        bv = { v, club };
+        this.banditViews.set(b.id, bv);
+      }
+      if (!bv) return;
+      const on = b.state !== 'gone';
+      bv.v.group.visible = bv.club.visible = on;
+      if (!on) return;
+      bv.v.group.position.set(b.x, b.y, b.z);
+      bv.v.group.rotation.y = b.yaw;
+      bv.v.play(b.clip, 0.15);
+      const run = bv.v.actions.get(b.clip);
+      if (run && /Jog|Sprint/.test(b.clip)) run.timeScale = Math.max(0.6, b.speed / 3.5);
+      bv.v.mixer.update(dt);
+      // the club sits across the right fist, turned up from the forearm
+      const hand = bv.v.group.getObjectByName('hand_r'),
+        fore = bv.v.group.getObjectByName('lowerarm_r');
+      if (hand && fore) {
+        bv.v.group.updateMatrixWorld(true);
+        const hp = hand.getWorldPosition(new THREE.Vector3());
+        const fp = fore.getWorldPosition(new THREE.Vector3());
+        const right = new THREE.Vector3(Math.cos(b.yaw), 0, -Math.sin(b.yaw));
+        const dir = hp.clone().sub(fp).normalize().applyAxisAngle(right, -1.2).normalize();
+        bv.club.position.copy(hp);
+        bv.club.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+      }
+    });
   }
 
   /** Sun direction for a minute of the day: rises in the east (+x), south (+z) at noon, sets in the west. */
@@ -271,6 +324,15 @@ export class GameView {
     const dusk = s.day ? Math.max(0, 1 - Math.sin(Math.max(0, s.elevation)) * 3) : 0;
     this.dayLight += (light - this.dayLight) * Math.min(1, dt * 2);
     const L = this.dayLight;
+    // sky sun: follows the real elevation (below the horizon at night) so dawn and dusk colour the sky
+    {
+      const rise = 6 * 60,
+        set = 18.5 * 60;
+      const t = (m - rise) / (set - rise);
+      const th = Math.PI * t;
+      const el = Math.sin(th) * (72 * Math.PI) / 180;
+      this.skySun.set(Math.cos(th) * Math.cos(el), Math.sin(el), Math.sin(th) * Math.cos(el) * 0.6 + 0.35).normalize();
+    }
     if (s.day) sunOffset.copy(s.dir).multiplyScalar(45);
     else sunOffset.set(-20, 35, -15); // moon high in the north-west
     sun.intensity = s.day ? 3.2 * L : 0.35;
@@ -290,8 +352,9 @@ export class GameView {
     const dust = this.game.travel.dust;
     if (sc.fog) {
       const f = sc.fog as THREE.Fog;
-      f.near = THREE.MathUtils.lerp(90, 8, dust);
-      f.far = THREE.MathUtils.lerp(320, 60, dust);
+      // aerial haze: land fades into the sky's horizon colour (set by the atmosphere) well before the far plane
+      f.near = THREE.MathUtils.lerp(30, 6, dust);
+      f.far = THREE.MathUtils.lerp(195, 55, dust);
       if (dust > 0.02) f.color.lerp(new THREE.Color(0.62 * Math.max(0.2, L), 0.5 * Math.max(0.2, L), 0.36 * Math.max(0.2, L)), dust);
     }
     sc.backgroundIntensity *= 1 - dust * 0.85;
@@ -318,6 +381,7 @@ export class GameView {
       if (walk) walk.timeScale = n.speed > 0 ? n.speed / 1.25 : 1;
       if (!far || Math.random() < 0.25) v.mixer.update(far ? dt * 4 : dt);
     }
+    this.updateBandits(dt);
     // ── animals ──
     for (const v of this.animals) {
       const a = v.a;
@@ -343,6 +407,17 @@ export class GameView {
       pv.project(camera);
       if (pv.z > 1) continue;
       lines.push(`<div class="bark" style="left:${((pv.x + 1) / 2) * w}px;top:${((1 - pv.y) / 2) * h}px"><b>${n.def.name}</b> ${n.bark}</div>`);
+    }
+    for (const b of this.game.combat.bandits) {
+      const bv = this.banditViews.get(b.id);
+      if (!bv || b.state === 'gone' || b.state === 'flee') continue;
+      (bv.v.head ?? bv.v.group).getWorldPosition(pv);
+      pv.y += 0.5;
+      pv.project(camera);
+      if (pv.z > 1) continue;
+      const bar = `<span class="resolve"><i style="width:${Math.max(0, b.resolve)}%"></i></span>`;
+      const warn = b.state === 'windup' ? '<em class="tell">!</em>' : b.state === 'stagger' ? '<em class="open">open</em>' : '';
+      lines.push(`<div class="bark foe" style="left:${((pv.x + 1) / 2) * w}px;top:${((1 - pv.y) / 2) * h}px">${warn}<b>${b.name}</b>${bar}</div>`);
     }
     for (const v of this.animals) {
       const a = v.a;

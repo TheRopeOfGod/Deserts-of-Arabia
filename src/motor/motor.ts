@@ -29,6 +29,7 @@ export interface MotorTelemetry {
   sliding?: boolean;
   dodging?: boolean;
   parry?: 'active' | 'recover' | null;
+  strike?: 'windup' | 'active' | 'recover' | null;
   breath?: number; // 0..1 while swimming
   boat?: string | null; // id of the boat being rowed
   waterSurface?: number | null;
@@ -82,12 +83,13 @@ export class Motor {
   private underT = 0;
   dodgeT = 0;
   parryT = 0;
+  strikeT = 0;
   private slideRun = 0;
   private slideV0 = 0;
   private dodgeRun = 0;
   private moveDir = { x: 0, z: 1 };
   private lockYaw = 0;
-  private prevSeq = { slide: 0, dodge: 0, parry: 0 };
+  private prevSeq = { slide: 0, dodge: 0, parry: 0, strike: 0 };
   private jumpTick = -999;
   grounded = false;
   stable = false;
@@ -177,6 +179,7 @@ export class Motor {
       waterSurface: this.waterSurface(),
       dodging: this.dodgeT > 0,
       parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
+      strike: this.strikeT > 0 ? (ASSUMPTIONS.strikeS - this.strikeT < ASSUMPTIONS.strikeActive[0] ? 'windup' : ASSUMPTIONS.strikeS - this.strikeT <= ASSUMPTIONS.strikeActive[1] ? 'active' : 'recover') : null,
       standBlocked: false,
       jumpedThisTick: false,
       landedThisTick: false,
@@ -792,7 +795,7 @@ export class Motor {
     }
 
     // ── slide / dodge roll / parry (owner requests 2026-12-11) ──
-    const edge = (k: 'slide' | 'dodge' | 'parry', v: number | undefined) => {
+    const edge = (k: 'slide' | 'dodge' | 'parry' | 'strike', v: number | undefined) => {
       const n = v ?? 0;
       const e = n !== this.prevSeq[k] && n !== 0;
       this.prevSeq[k] = n;
@@ -800,7 +803,8 @@ export class Motor {
     };
     const slideEdge = edge('slide', it.slideSeq),
       dodgeEdge = edge('dodge', it.dodgeSeq),
-      parryEdge = edge('parry', it.parrySeq);
+      parryEdge = edge('parry', it.parrySeq),
+      strikeEdge = edge('strike', it.strikeSeq);
     const planar = Math.hypot(this.vx, this.vz);
     if (slideEdge && this.stable && !busy && !this.crawling && planar > ASSUMPTIONS.slideMinSpeed) {
       this.slideV0 = Math.max(planar * 1.1, ASSUMPTIONS.slideSpeed);
@@ -823,7 +827,18 @@ export class Motor {
       this.jumpBuffer = 0;
       this.setCrouch(true);
     }
-    if (parryEdge && this.parryT <= 0 && !busy && !this.crawling) this.parryT = ASSUMPTIONS.parryS;
+    if (parryEdge && this.parryT <= 0 && this.strikeT <= 0 && !busy && !this.crawling) this.parryT = ASSUMPTIONS.parryS;
+    // a strike may cut short a parry's recovery (parry, then answer at once)
+    const parryRecovering = this.parryT > 0 && ASSUMPTIONS.parryS - this.parryT > ASSUMPTIONS.parryActive[1];
+    if (strikeEdge && this.strikeT <= 0 && (this.parryT <= 0 || parryRecovering) && !busy && !this.crawling) {
+      this.parryT = 0;
+      this.strikeT = ASSUMPTIONS.strikeS;
+    }
+    if (this.strikeT > 0) {
+      this.strikeT = Math.max(0, this.strikeT - DT);
+      this.vx *= 0.9;
+      this.vz *= 0.9; // a committed swing: you slow while it lands
+    }
     if (this.parryT > 0) {
       this.parryT = Math.max(0, this.parryT - DT);
       this.vx *= 0.85;
@@ -995,6 +1010,7 @@ export class Motor {
       waterSurface: this.waterSurface(),
       dodging: this.dodgeT > 0,
       parry: this.parryT > 0 ? (ASSUMPTIONS.parryS - this.parryT >= ASSUMPTIONS.parryActive[0] && ASSUMPTIONS.parryS - this.parryT <= ASSUMPTIONS.parryActive[1] ? 'active' : 'recover') : null,
+      strike: this.strikeT > 0 ? (ASSUMPTIONS.strikeS - this.strikeT < ASSUMPTIONS.strikeActive[0] ? 'windup' : ASSUMPTIONS.strikeS - this.strikeT <= ASSUMPTIONS.strikeActive[1] ? 'active' : 'recover') : null,
       standBlocked,
       wadeDepth: wd,
       wading: this.wading,

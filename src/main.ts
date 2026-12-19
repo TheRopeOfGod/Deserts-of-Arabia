@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import titleUrl from '../production/07_Inventory_UI/Title_Lockup.svg?url';
 import turnaroundUrl from '../production/02_Characters/Messenger_Turnaround.png?url';
 import { CameraRig } from './camera/cameraRig';
+import { Atmosphere, loadGfx } from './ui/atmosphere';
+import { SoundScape, type Surface } from './ui/audio';
 import { CAMERA, DT } from './config/movement';
 import { LiveInput, loadSettings, saveSettings, DEFAULT_KEYS, type Action } from './input/liveInput';
 import { neutralIntent, type Intent } from './input/intent';
@@ -24,6 +26,7 @@ import { Hud } from './ui/hud';
 
 const params = new URLSearchParams(location.search);
 const CAPTURE = params.get('capture') === '1';
+let camOverride: { eye: [number, number, number]; at: [number, number, number] } | null = null;
 const FPS_CAP = Number(params.get('fps') ?? 0);
 let view: 'follow' | 'side' = params.get('view') === 'side' ? 'side' : 'follow';
 // the developer overlay: on in the test yard, off in the game (F3 toggles)
@@ -88,15 +91,44 @@ async function boot() {
   // Side view for review clips: same sphere-cast spring arm, 5 m, perpendicular to the body heading.
   const sideRig = new CameraRig(sim.yard, sim.motor.collider, 5.0);
 
+  // the living world gets the full atmosphere (sky, haze, dust, grade); the movement yard keeps its plain look
+  const atmo = MAP !== 'yard' ? new Atmosphere(ys.scene, renderer, camera, loadGfx()) : null;
   const resize = () => {
     const w = canvas.clientWidth,
       h = canvas.clientHeight;
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
+    atmo?.setSize(w, h);
   };
   window.addEventListener('resize', resize);
   resize();
+
+  // sound starts with the first gesture (browser rule); sound captions also play as sounds
+  const sound = new SoundScape();
+  const unlockSound = () => sound.unlock();
+  window.addEventListener('pointerdown', unlockSound);
+  window.addEventListener('keydown', unlockSound);
+  document.addEventListener('click', (e) => {
+    if ((e.target as HTMLElement)?.closest?.('#hud button, .panel button')) sound.click();
+  });
+  (window as any).__doaSound = sound;
+  (window as any).__doaAtmo = atmo;
+  const surfaceOf = (owner: string | null): Surface => {
+    const o = owner ?? '';
+    if (/plank|bridge|boat|pergola|cover|ladder|stool|table|deck/i.test(o)) return 'wood';
+    if (/roof|floor|step|stair|wall|parapet|rock|stone|well|band|threshold|sill|bench/i.test(o)) return 'hard';
+    return 'sand';
+  };
+  let waterProbeT = 0,
+    waterDist = Infinity;
+  if (game) {
+    const say = game.caption.bind(game);
+    game.caption = (text, kind = 'note', t = 4.5) => {
+      if (kind !== 'speech') sound.fromCaption(text);
+      say(text, kind, t);
+    };
+  }
 
   const settings = loadSettings();
   const input = new LiveInput(canvas, settings);
@@ -299,6 +331,7 @@ async function boot() {
     if (m.t && body === 'sami') {
       sami.group.position.copy(interp);
       sami.group.rotation.y = yaw;
+      if (game) sami.staffOn = game.combat.active;
       sami.update(frameDt, m.t, yaw, lastIntent.precision);
     }
     prevInterp.copy(interp);
@@ -333,6 +366,10 @@ async function boot() {
       const sp = sideRig.update(frameDt, interp, m.crouched, m.crawling);
       camera.position.set(...sp.eye);
       camera.lookAt(sp.pivot[0], sp.pivot[1] - 0.45, sp.pivot[2]);
+    }
+    if (camOverride) {
+      camera.position.set(...camOverride.eye);
+      camera.lookAt(...camOverride.at);
     }
     // Labels never block the view: hide any within 2.5 m of the camera.
     for (const l of ys.labelSprites) {
@@ -374,7 +411,67 @@ async function boot() {
       ys.sun.position.copy(interp).add(ys.sunOffset);
       hud.update(rig.yaw);
     }
-    renderer.render(ys.scene, camera);
+    {
+      const t = m.t;
+      waterProbeT -= frameDt;
+      if (waterProbeT <= 0) {
+        // nearest open water: distance to the water volumes' footprints, a few times a second
+        waterProbeT = 0.3;
+        waterDist = Infinity;
+        for (const w of sim.yard.water) {
+          const dx = Math.max(w.min[0] - interp.x, 0, interp.x - w.max[0]);
+          const dz = Math.max(w.min[2] - interp.z, 0, interp.z - w.max[2]);
+          waterDist = Math.min(waterDist, Math.hypot(dx, dz));
+        }
+      }
+      const camp = game?.g.world.camp;
+      const inVillage = interp.x > 0 && interp.x < 100 && interp.z > 8 && interp.z < 80;
+      const inUpland = interp.x > 462 && interp.x < 560 && interp.z > 26 && interp.z < 96;
+      sound.update(frameDt, {
+        x: interp.x,
+        y: interp.y,
+        z: interp.z,
+        state: t?.state ?? 'ground',
+        speed: t?.actualSpeed ?? 0,
+        grounded: !!t?.grounded,
+        landed: !!t?.landedThisTick,
+        landingSpeed: t?.landingSpeed ?? 0,
+        jumped: !!t?.jumpedThisTick,
+        wadeDepth: t?.wadeDepth ?? 0,
+        surface: surfaceOf(t?.groundOwner ?? null),
+        crawling: !!t?.crawling,
+        ride: m.ride ? { gait: m.ride.gait, speed: Math.abs(m.ride.speed) } : null,
+        boatSpeed: (m as any).boatSpeed ?? 0,
+        dust: game ? game.travel.dust : 0,
+        daylight: gameView ? gameView.dayLight : 1,
+        water: waterDist,
+        open: inVillage || inUpland ? 0.35 : 1,
+        fire: camp && camp.fire > 0 ? Math.hypot(camp.pos[0] - interp.x, camp.pos[2] - interp.z) : Infinity,
+        paused: sim.paused || !!game?.panel,
+      });
+    }
+    if (game)
+      for (const e of game.combat.drain()) {
+        if (e === 'strike' || e === 'swing') sound.whoosh(e === 'strike' ? 0.8 : 1.1);
+        else if (e === 'clang') sound.clang();
+        else if (e === 'hurt') {
+          sound.hit();
+          sound.grunt(true);
+          document.body.classList.remove('hurt');
+          void document.body.offsetWidth;
+          document.body.classList.add('hurt');
+        } else if (e === 'hit') {
+          sound.hit();
+          sound.grunt(false);
+        } else if (e === 'block') sound.step('wood', 1.6);
+        else if (e === 'miss') sound.whoosh(0.5);
+      }
+    if (atmo) {
+      if (ys.scene.background) ys.scene.background = null; // the sky mesh replaces the photo backdrop
+      const sd = gameView ? gameView.skySun : new THREE.Vector3().copy(ys.sunOffset).normalize();
+      atmo.update(frameDt, sd, gameView ? gameView.dayLight : 1, game ? game.travel.dust : 0);
+      atmo.render();
+    } else renderer.render(ys.scene, camera);
     if (overlayOn) drawOverlay(pose);
     $('#hud').style.display = overlayOn ? '' : 'none';
     $('#paused').style.display = !CAPTURE && !driver && (game ? !hud!.title && !game.panel && !input.locked : sim.paused) ? '' : 'none';
@@ -469,6 +566,9 @@ async function boot() {
       input.camPitch = camPitch;
     },
     force: (f: Partial<Intent> | null) => (forced = f),
+    /** capture helper: fixed camera (eye, look-at), or null for the normal follow camera */
+    camera: (eye: [number, number, number] | null, at?: [number, number, number]) => (camOverride = eye && at ? { eye, at } : null),
+    npcs: () => game?.people.list.map((n) => ({ id: n.def.id, x: n.x, y: n.y, z: n.z, yaw: n.yaw, clip: n.clip })) ?? [],
     setView: (v: 'follow' | 'side') => (view = v),
     setCollision: (on: boolean) => (collisionOn = on),
     setOverlay: (on: boolean) => (overlayOn = on),

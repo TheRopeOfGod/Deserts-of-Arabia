@@ -501,3 +501,57 @@ canvas.map {
   font-style: italic;
   color: #d9ccb0;
 }
+
+/* road combat: a foe's resolve and his tells */
+.bark.foe {
+  border-color: rgba(190, 80, 60, 0.6);
+}
+.bark .resolve {
+  display: block;
+  width: 90px;
+  height: 4px;
+  margin: 4px auto 0;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 2px;
+  overflow: hidden;
+}
+.bark .resolve i {
+  display: block;
+  height: 100%;
+  background: #c8893f;
+}
+.bark .tell,
+.bark .open {
+  font-style: normal;
+  font-weight: 700;
+  margin-right: 6px;
+}
+.bark .tell {
+  color: #ff5a3c;
+  font-size: 1.4em;
+}
+.bark .open {
+  color: #e8d27a;
+  text-transform: uppercase;
+  font-size: 0.8em;
+  letter-spacing: 0.08em;
+}
+
+/* taking a blow: a brief red edge */
+body.hurt::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 14;
+  box-shadow: inset 0 0 140px 30px rgba(150, 20, 10, 0.55);
+  animation: hurtflash 0.6s ease-out forwards;
+}
+@keyframes hurtflash {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}

@@ -6,6 +6,7 @@ import { Animals, type Animal } from './animals';
 import { Dialogue, type Choice, type DialogueCtx } from './dialogue';
 import { buildNav, type NavGrid } from './nav';
 import { canSee, Villagers, type Npc } from './npcs';
+import { Combat } from './combat';
 import { BUILDING_DOORS, HOUSEHOLD, isNight, LANDMARKS, PEOPLE, person, REST_MATS, SHOPS, SPOTS, WATER_POINTS, ZONES } from './people';
 import * as S from './state';
 import type { GameState } from './state';
@@ -34,6 +35,7 @@ export class Game {
   /** wilderness + Thamila grid (1 m) */
   navWild: NavGrid;
   people: Villagers;
+  combat: Combat;
   animals: Animals;
   contracts: Contracts;
   travel!: Travel;
@@ -65,6 +67,7 @@ export class Game {
     this.navWild = buildNav(sim.yard, { x0: 96, z0: 20, x1: 562, z1: 136 }, 1, (x, z) => (x < 100 ? 0 : wildHeight(x, z)));
     const navFor = (x: number, _z: number) => (x < 101 ? this.nav : this.navWild);
     this.people = new Villagers(sim.yard, navFor, this.g.clock);
+    this.combat = new Combat(this);
     this.animals = new Animals(sim.yard, navFor, this.g);
     this.travel = new Travel(this);
     this.contracts = new Contracts(this);
@@ -116,6 +119,7 @@ export class Game {
     this.knockArrival();
     this.contracts.tick(t);
     this.travel.tick(t);
+    this.combat.tick(t, DT);
     this.animals.sync();
     // captions age
     for (const c of this.captions) c.t -= DT;

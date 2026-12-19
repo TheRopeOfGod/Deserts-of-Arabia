@@ -84,6 +84,11 @@ export class SamiAvatar {
   private probe: SurfaceProbe | null = null;
   private prevPos = new THREE.Vector3();
   private vel = new THREE.Vector3();
+  /** combat staff: shown while a fight is on (set by the game view) */
+  staffOn = false;
+  private staff?: THREE.Mesh;
+  private strikeTime = -1;
+  private prevStrike: string | null = null;
 
   constructor() {
     new GLTFLoader().load(
@@ -356,5 +361,57 @@ export class SamiAvatar {
     const fwdSpeed = t.vel[0] * Math.sin(yaw) + t.vel[2] * Math.cos(yaw);
     this.group.updateMatrixWorld(true);
     this.paddle?.apply(dt, t.state === 'boat', fwdSpeed, this.yawRate, t.actualSpeed > 4.6, t.boat?.startsWith('quffa') ? 'quffa' : 'mashoof');
+    this.strikeAndStaff(dt, t, yaw);
+  }
+
+  /** F strike: a procedural overhead swing layered on the clip (twist through the spine, right arm up then down),
+   *  and the staff held in the right fist, swung with the forearm. */
+  private strikeAndStaff(dt: number, t: MotorTelemetry, yaw: number) {
+    const root = this.group.children[0];
+    if (!root) return;
+    const st = t.strike ?? null;
+    if (st && !this.prevStrike) this.strikeTime = 0;
+    this.prevStrike = st;
+    if (this.strikeTime >= 0) this.strikeTime += dt;
+    if (this.strikeTime > 0.6) this.strikeTime = -1;
+    const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+    const up = new THREE.Vector3(0, 1, 0);
+    const rotW = (name: string, axis: THREE.Vector3, ang: number) => {
+      const b = bone(root, name);
+      if (!b?.parent) return;
+      const pq = b.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+      b.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(axis.clone().applyQuaternion(pq).normalize(), ang));
+      b.updateMatrixWorld(true);
+    };
+    if (this.strikeTime >= 0) {
+      const s = this.strikeTime;
+      // 0–0.18 raise, 0.18–0.32 swing through, then settle
+      const raise = s < 0.18 ? s / 0.18 : s < 0.32 ? 1 - (s - 0.18) / 0.14 : 0;
+      const through = s < 0.18 ? 0 : s < 0.32 ? (s - 0.18) / 0.14 : Math.max(0, 1 - (s - 0.32) / 0.25);
+      const arm = -2.3 * raise + 0.5 * through; // about the body's right axis: negative lifts the arm forward/up
+      const twist = -0.35 * raise + 0.4 * through;
+      rotW('spine03', up, twist * 0.5);
+      rotW('spine01', up, twist * 0.5);
+      rotW('upperarm01.R', right, arm);
+      rotW('lowerarm01.R', right, -0.6 * raise);
+    }
+    // the staff
+    if (!this.staff) {
+      const g = new THREE.CylinderGeometry(0.016, 0.02, 1.45, 7);
+      g.translate(0, 0.45, 0); // held a third of the way up
+      this.staff = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.85 }));
+      this.staff.castShadow = true;
+      this.group.parent?.add(this.staff);
+    }
+    if (!this.staff.parent && this.group.parent) this.group.parent.add(this.staff);
+    this.staff.visible = this.staffOn && this.group.visible;
+    if (!this.staff.visible) return;
+    const w = bone(root, 'wrist.R').getWorldPosition(new THREE.Vector3());
+    const e = bone(root, 'lowerarm01.R').getWorldPosition(new THREE.Vector3());
+    const fore = w.clone().sub(e).normalize();
+    // the stick crosses the fist: the forearm direction turned ~75° up/forward about the body's right axis
+    const dir = fore.clone().applyAxisAngle(right, -1.3).normalize();
+    this.staff.position.copy(w);
+    this.staff.quaternion.setFromUnitVectors(up, dir);
   }
 }

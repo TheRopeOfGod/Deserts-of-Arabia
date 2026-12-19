@@ -10,6 +10,19 @@ import { HOUSEHOLD } from './people';
 import * as S from './state';
 import { ROAD_EVENTS, type RoadEvent } from './world2';
 
+const BANDITS: RoadEvent = {
+  id: 'bandits',
+  where: 'any',
+  name: 'Two men on the road',
+  role: 'clubs in their sashes',
+  line: 'Courier! Your coin, and whatever you carry for others. Quickly now.',
+  choices: [
+    { label: 'Stand your ground (fight)', command: 'road:bandits_fight' },
+    { label: 'Pay them off (up to 3 dirhams)', command: 'road:bandits_pay' },
+    { label: 'Run for it', command: 'road:bandits_run' },
+  ],
+};
+
 export type Weather = 'clear' | 'windy' | 'dust';
 
 const DT = 1 / 60;
@@ -91,6 +104,11 @@ export class Travel {
   // ── per tick ─────────────────────────────────────────────────────────────
   tick(t: MotorTelemetry) {
     const g = this.g;
+    if (this.pendingFight && !this.game.panel) {
+      const f = this.pendingFight;
+      this.pendingFight = null;
+      this.game.combat.start(f.kind, f.count);
+    }
     if (!g.world.flags.gateOpen && g.quests.second_tally.state === 'completed') this.syncGate();
     // the ridden horse goes where the rider goes
     if (this.sim.motor.ride) {
@@ -254,6 +272,30 @@ export class Travel {
             ]);
           }
           break;
+        case 'thief_fight':
+          this.pendingFight = { kind: 'thief', count: 1 };
+          d?.say('“Have it your way.” He pulls a stick from his sash.', [{ label: 'Raise your staff', go: 'exit' }]);
+          break;
+        case 'bandits_fight':
+          this.pendingFight = { kind: 'bandits', count: 2 };
+          d?.say('They spread apart, one to each side of the road.', [{ label: 'Raise your staff', go: 'exit' }]);
+          break;
+        case 'bandits_pay': {
+          const fee = Math.min(g.purse, 3);
+          g.purse -= fee;
+          S.log(g, `Paid ${fee} dirham${fee === 1 ? '' : 's'} to two men who blocked the road.`);
+          d?.say(fee ? 'Wise. The road is yours.' : 'Empty? Go on, then — nothing to take.', [{ label: 'Walk on', go: 'exit' }]);
+          break;
+        }
+        case 'bandits_run':
+          if (g.needs.stamina > 40 || this.sim.motor.ride) {
+            S.log(g, 'Two men blocked the road. I turned and ran, and they did not follow far.');
+            d?.say(this.sim.motor.ride ? 'Ash leaps away; they are left shouting in the dust.' : 'You turn and run. Shouts, stones — then only your own breath.', [{ label: 'Keep going', go: 'exit' }]);
+          } else {
+            this.pendingFight = { kind: 'bandits', count: 2 };
+            d?.say('You are too winded. They are on you before you have gone ten steps.', [{ label: 'Raise your staff', go: 'exit' }]);
+          }
+          break;
         case 'thief_talk':
           S.log(g, 'Talked a would-be thief out of it on the farm road: told him the purse was promised to Hind of Thamila, and that she knows my face.');
           d?.say('“Hind’s, is it.” He spits. “Then go on. I never saw you.”', [{ label: 'Go on', go: 'exit' }]);
@@ -264,10 +306,13 @@ export class Travel {
     return false;
   }
 
+  /** a fight agreed to in a road conversation starts once the conversation closes */
+  pendingFight: { kind: 'thief' | 'bandits'; count: number } | null = null;
+
   // a shared cooldown; each event has an exit; they happen only out on the road
   private roadEvents(t: MotorTelemetry) {
     const g = this.g;
-    if (this.game.panel || !this.inWild(t)) return;
+    if (this.game.panel || this.game.combat.active || !this.inWild(t)) return;
     if (g.clock - this.lastEvent < 180) return;
     if (Math.floor(g.clock) % 3 !== 0 || Math.random() > 0.004) return;
     const m = S.minuteOfDay(g.clock);
@@ -275,7 +320,11 @@ export class Travel {
     const valuable = g.contracts.some((c) => c.state === 'carrying' && c.kind === 'valuable');
     let ev: RoadEvent | null = null;
     if (valuable && onFarm && (m > 20 * 60 || m < 5 * 60))
-      ev = { id: 'thief', where: 'farm', name: 'A man in the dark', role: 'between the palms', line: 'That purse at your belt looks heavy. I will carry it for you.', choices: [{ label: 'Run for it', command: 'road:thief_run' }, { label: 'Hand it over', command: 'road:thief_give' }, { label: 'Talk', command: 'road:thief_talk' }] };
+      ev = { id: 'thief', where: 'farm', name: 'A man in the dark', role: 'between the palms', line: 'That purse at your belt looks heavy. I will carry it for you.', choices: [{ label: 'Run for it', command: 'road:thief_run' }, { label: 'Hand it over', command: 'road:thief_give' }, { label: 'Talk', command: 'road:thief_talk' }, { label: 'Stand your ground (fight)', command: 'road:thief_fight' }] };
+    else if (!g.world.flags[`bandits_${S.day(g.clock)}`] && (valuable || m > 19 * 60 || m < 5 * 60 || g.purse >= 6) && Math.random() < 0.4) {
+      g.world.flags[`bandits_${S.day(g.clock)}`] = true;
+      ev = BANDITS;
+    }
     else if (this.weather === 'dust' && !g.world.flags[`dust_${S.day(g.clock)}`]) {
       ev = ROAD_EVENTS.find((e) => e.id === 'dust')!;
       g.world.flags[`dust_${S.day(g.clock)}`] = true;

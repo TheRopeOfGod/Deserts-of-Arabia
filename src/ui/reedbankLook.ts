@@ -185,6 +185,10 @@ export class ReedbankLook {
       if (f.kind !== 'box') continue;
       const id = f.id;
       if (f.tag === 'boundary' || f.tag === 'ground' || id.startsWith('palm_') || id.startsWith('forked_tree') || f.tag === 'ladder') continue;
+      if (id.startsWith('fence_')) {
+        this.reedFence(f);
+        continue;
+      }
       const [hx, hy, hz] = f.half;
       const minH = Math.min(hx, hy, hz);
       const mat = this.matFor(f);
@@ -209,6 +213,58 @@ export class ReedbankLook {
       this.group.add(mesh);
     }
   }
+
+  /** A village fence as built here: palm-trunk posts, two lashed rails and a woven reed screen you can see through. */
+  private reedFence(f: Extract<Fixture, { kind: 'box' }>) {
+    const [cx, cy, cz] = f.center;
+    const [hx, hy, hz] = f.half;
+    const alongX = hx > hz;
+    const len = (alongX ? hx : hz) * 2;
+    const h = hy * 2 + 0.15;
+    const base = cy - hy;
+    const n = Math.max(2, Math.round(len / 2.4) + 1);
+    const post = new THREE.CylinderGeometry(0.06, 0.075, h + 0.2, 7);
+    const posts = new THREE.InstancedMesh(post, this.mats.wood, n);
+    const at = (t: number) => (alongX ? new THREE.Vector3(cx - hx + t * len, 0, cz) : new THREE.Vector3(cx, 0, cz - hz + t * len));
+    const rnd = (i: number) => Math.sin(i * 12.9898 + cx * 3.1 + cz * 7.7) * 0.5 + 0.5;
+    for (let i = 0; i < n; i++) {
+      const p = at(i / (n - 1));
+      const lean = (rnd(i) - 0.5) * 0.06;
+      posts.setMatrixAt(i, new THREE.Matrix4().compose(new THREE.Vector3(p.x, base + (h + 0.2) / 2 - 0.1, p.z), new THREE.Quaternion().setFromEuler(new THREE.Euler(lean, rnd(i + 9) * 3, -lean)), new THREE.Vector3(1, 0.9 + rnd(i + 3) * 0.2, 1)));
+    }
+    posts.castShadow = posts.receiveShadow = true;
+    this.group.add(posts);
+    for (const y of [0.3, h - 0.15]) {
+      const rail = new THREE.CylinderGeometry(0.03, 0.03, len, 6);
+      rail.rotateZ(Math.PI / 2);
+      if (!alongX) rail.rotateY(Math.PI / 2);
+      rail.translate(cx, base + y, cz);
+      const m = new THREE.Mesh(rail, this.mats.wood);
+      m.castShadow = true;
+      this.group.add(m);
+    }
+    // reed screen: vertical reed card texture tiled along the run, alpha-tested so light comes through the gaps
+    if (!this.reedScreen) {
+      const t = loader.load(reedsUrl);
+      t.colorSpace = THREE.SRGBColorSpace;
+      t.wrapS = THREE.RepeatWrapping;
+      t.anisotropy = 4;
+      this.reedScreen = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.95, color: 0xa8946c, envMapIntensity: 0.5 });
+    }
+    const mat = this.reedScreen.clone();
+    mat.map = this.reedScreen.map!.clone();
+    mat.map.repeat.set(len / 1.1, 1);
+    mat.map.needsUpdate = true;
+    const g = new THREE.PlaneGeometry(len, h - 0.05);
+    if (!alongX) g.rotateY(Math.PI / 2);
+    g.translate(cx, base + h / 2 - 0.02, cz);
+    const screen = new THREE.Mesh(g, mat);
+    screen.castShadow = true;
+    screen.receiveShadow = true;
+    screen.name = f.id;
+    this.group.add(screen);
+  }
+  private reedScreen?: THREE.MeshStandardMaterial;
 
   // ── terrain: one continuous surface with a real river bank (visual) ───────
   static height(x: number, z: number): number {
@@ -489,7 +545,7 @@ export class ReedbankLook {
     const frond = card(frondUrl, 0.4),
       frondDead = card(frondDeadUrl, 0.4),
       reedM = card(reedsUrl, 0.35),
-      grassM = card(grassUrl, 0.35),
+      grassM = card(grassUrl, 0.35, 0x9c8f72),
       leafM = card(leafUrl, 0.35);
     const items = decor.filter((d) => d.kind === 'palm' || d.kind === 'tree' || d.kind === 'reeds');
     for (const d of items) {

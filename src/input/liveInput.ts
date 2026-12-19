@@ -1,6 +1,6 @@
 import type { Gait, Intent } from './intent';
 
-export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'walkToggle' | 'jump' | 'stance' | 'interact' | 'precisionToggle';
+export type Action = 'forward' | 'back' | 'left' | 'right' | 'sprint' | 'walkToggle' | 'jump' | 'stance' | 'interact' | 'precisionToggle' | 'strike';
 
 export const DEFAULT_KEYS: Record<Action, string> = {
   forward: 'KeyW',
@@ -13,6 +13,7 @@ export const DEFAULT_KEYS: Record<Action, string> = {
   stance: 'ControlLeft', // tap: crouch · hold: prone · while running: slide · on walls/ladders: let go
   interact: 'KeyE',
   precisionToggle: 'KeyV',
+  strike: 'KeyF', // strike with the staff (combat)
 };
 
 export interface InputSettings {
@@ -59,6 +60,7 @@ export class LiveInput {
   slideSeq = 0;
   dodgeSeq = 0;
   parrySeq = 0;
+  strikeSeq = 0;
   /** true while the keyboard is locked (fullscreen) so Ctrl+W etc. cannot close the tab */
   keyboardLocked = false;
   walkOn = false;
@@ -156,6 +158,7 @@ export class LiveInput {
           this.lastSpaceAt = -1;
         } else this.lastSpaceAt = now;
       }
+      if (e.code === k.strike) this.strikeSeq++;
       if (e.code === k.walkToggle) this.walkOn = !this.walkOn;
       if (e.code === k.precisionToggle) this.precisionLatched = !this.precisionLatched;
     }
@@ -196,6 +199,7 @@ export class LiveInput {
       slideSeq: this.slideSeq,
       dodgeSeq: this.dodgeSeq,
       parrySeq: this.parrySeq,
+      strikeSeq: this.strikeSeq,
       precision: this.rmb || this.precisionLatched,
       interact: h('interact'),
       camYaw: this.camYaw,

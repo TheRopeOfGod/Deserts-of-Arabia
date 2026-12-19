@@ -101,6 +101,8 @@ export const ASSUMPTIONS = {
   diveEntrySpeed: 4.5, // landing in deep water faster than this goes under (a dive)
   parryS: 0.45, // left click: parry stance (enemies arrive with combat, ticket later)
   parryActive: [0.04, 0.24] as [number, number], // seconds into the parry when a hit would be parried
+  strikeS: 0.55, // F: staff strike (combat, 2026-12-19)
+  strikeActive: [0.18, 0.32] as [number, number], // seconds into the strike when it connects
   crouchPivotHeight: 0.95, // camera pivot while crouched (spec: "near 1.45" standing)
   pivotEaseS: 0.15,
   groundProbeKeep: 0.08, // hysteresis: stay grounded while floor is within this
