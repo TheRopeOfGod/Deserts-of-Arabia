@@ -353,8 +353,8 @@ export class GameView {
     if (sc.fog) {
       const f = sc.fog as THREE.Fog;
       // aerial haze: land fades into the sky's horizon colour (set by the atmosphere) well before the far plane
-      f.near = THREE.MathUtils.lerp(30, 6, dust);
-      f.far = THREE.MathUtils.lerp(195, 55, dust);
+      f.near = THREE.MathUtils.lerp(30, 8, dust);
+      f.far = THREE.MathUtils.lerp(195, 90, dust);
       if (dust > 0.02) f.color.lerp(new THREE.Color(0.62 * Math.max(0.2, L), 0.5 * Math.max(0.2, L), 0.36 * Math.max(0.2, L)), dust);
     }
     sc.backgroundIntensity *= 1 - dust * 0.85;

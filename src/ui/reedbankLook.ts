@@ -45,7 +45,10 @@ import rockN from '../../production/06_Textures/PolyHaven/rock_face_03/rock_face
 import rockR from '../../production/06_Textures/PolyHaven/rock_face_03/rock_face_03_arm_1k.jpg?url';
 import rgA from '../../production/06_Textures/PolyHaven/rocky_terrain_02/rocky_terrain_02_Diffuse_1k.jpg?url';
 import rgN from '../../production/06_Textures/PolyHaven/rocky_terrain_02/rocky_terrain_02_nor_gl_1k.jpg?url';
-import { wildHeight, WELL } from '../simulation/world2';
+import { wildHeight, WELL, ROCK_BAND_X } from '../simulation/world2';
+import sandA from '../../production/06_Textures/PolyHaven/dry_ground_01/dry_ground_01_Diffuse_2k.jpg?url';
+import { makeTerrainMaterial } from './terrainShader';
+import { WildDressing } from './wildDressing';
 import vase1 from '../../production/04_Environment/PolyHaven/ceramic_vase_01.glb?url';
 import vase3 from '../../production/04_Environment/PolyHaven/ceramic_vase_03.glb?url';
 import planter from '../../production/04_Environment/PolyHaven/planter_pot_clay.glb?url';
@@ -105,6 +108,12 @@ function weathering(m: THREE.MeshStandardMaterial, footDark = 0.66) {
 }
 
 /** Planar UVs from world-space positions (1 unit = 1 m), so textures run on across neighbouring pieces. */
+/** The road east (gate → fork), the ridge path and the farm road. */
+const WILD_ROADS = [
+  [[86, 53], [100, 53], [118, 54], [140, 56]],
+  [[140, 56], [190, 55], [240, 54], [292, 54], [340, 55], [400, 54], [460, 52], [478, 52]],
+  [[140, 56], [150, 78], [170, 104], [210, 112], [260, 113], [320, 112], [380, 110], [430, 100], [466, 80], [490, 60]],
+];
 function worldUV(g: THREE.BufferGeometry) {
   const p = g.attributes.position,
     n = g.attributes.normal;
@@ -181,12 +190,17 @@ export class ReedbankLook {
     return this.mats.wall;
   }
   private buildFixtures() {
+    const bandBoxes: Extract<Fixture, { kind: 'box' }>[] = [];
     for (const f of fixtures as Fixture[]) {
       if (f.kind !== 'box') continue;
       const id = f.id;
       if (f.tag === 'boundary' || f.tag === 'ground' || id.startsWith('palm_') || id.startsWith('forked_tree') || f.tag === 'ladder') continue;
       if (id.startsWith('fence_')) {
         this.reedFence(f);
+        continue;
+      }
+      if (id.startsWith('ridge_band_')) {
+        bandBoxes.push(f);
         continue;
       }
       const [hx, hy, hz] = f.half;
@@ -212,6 +226,78 @@ export class ReedbankLook {
       mesh.name = id;
       this.group.add(mesh);
     }
+    this.rockBand(bandBoxes);
+  }
+
+  /** The ridge's rock band: one continuous weathered outcrop drawn around the collision boxes (which stay as they
+   *  are, so footing and climbing are unchanged). Each box becomes a subdivided block whose sides bulge and crack
+   *  with world-space noise (shared across neighbours, so there are no seams); the top stays within a few cm. */
+  private rockBand(boxes: Extract<Fixture, { kind: 'box' }>[]) {
+    if (!boxes.length) return;
+    boxes = [...boxes].sort((a, b) => a.center[2] - b.center[2]);
+    const tops = boxes.map((b) => [b.center[2], b.center[1] + b.half[1]] as [number, number]);
+    // the crest follows the boxes' tops but runs smoothly between their centres (no stair-step skyline)
+    const topAt = (z: number) => {
+      if (z <= tops[0][0]) return tops[0][1];
+      for (let i = 0; i < tops.length - 1; i++)
+        if (z <= tops[i + 1][0]) {
+          const t = (z - tops[i][0]) / (tops[i + 1][0] - tops[i][0]);
+          return tops[i][1] + (tops[i + 1][1] - tops[i][1]) * (t * t * (3 - 2 * t));
+        }
+      return tops[tops.length - 1][1];
+    };
+    const n3 = (x: number, y: number, z: number) =>
+      Math.sin(z * 0.53 + Math.sin(y * 0.7) * 1.4) * 0.5 + Math.sin(z * 1.37 + y * 1.9 + x) * 0.25 + Math.sin(z * 3.9 + y * 4.3) * 0.1 + Math.sin(y * 2.6 + z * 0.2) * 0.15;
+    const x0 = ROCK_BAND_X,
+      hx = boxes[0].half[0];
+    const z0 = boxes[0].center[2] - boxes[0].half[2] - 0.6,
+      z1 = boxes[boxes.length - 1].center[2] + boxes[boxes.length - 1].half[2] + 0.6;
+    const nz = Math.ceil((z1 - z0) / 0.5),
+      nr = 22; // ring around the cross-section: west face, crest, east face
+    const pos: number[] = [],
+      idx: number[] = [];
+    for (let iz = 0; iz <= nz; iz++) {
+      const z = z0 + (iz / nz) * (z1 - z0);
+      const top = topAt(z);
+      const foot = Math.min(ReedbankLook.height(x0 - hx - 1.2, z), ReedbankLook.height(x0 + hx + 1.2, z)) - 0.8;
+      const endTaper = Math.min(1, Math.min(z - z0, z1 - z) / 1.5);
+      for (let k = 0; k <= nr; k++) {
+        // a: 0 → bottom of the west face, 0.5 → crest, 1 → bottom of the east face
+        const a = k / nr;
+        const side = a < 0.5 ? -1 : 1;
+        const u = a < 0.5 ? a * 2 : (1 - a) * 2; // 0 at the foot, 1 at the crest
+        const y = foot + (top - foot) * Math.min(1, u * 1.08);
+        const crestRound = Math.max(0, u - 0.86) / 0.14; // round the top edge over the last part
+        const bulge = 0.18 + 0.32 * (n3(x0 + side, y, z) * 0.5 + 0.5) * (1 - crestRound * 0.7);
+        const ledge = Math.max(0, Math.sin(y * 2.8 + z * 0.11 + side)) * 0.1; // strata
+        let x = x0 + side * (hx + bulge + ledge - crestRound * crestRound * (hx + 0.1));
+        x += side * (1 - u) * 0.6; // splayed foot
+        const yy = u >= 0.97 ? top + 0.02 + n3(x0, top, z) * 0.035 : y - crestRound * 0.06;
+        pos.push(x, yy, z + (1 - endTaper) * 0);
+        if (endTaper < 1) {
+          const p = pos.length - 3;
+          pos[p] = x0 + (pos[p] - x0) * (0.5 + 0.5 * endTaper);
+        }
+      }
+    }
+    for (let iz = 0; iz < nz; iz++)
+      for (let k = 0; k < nr; k++) {
+        const a = iz * (nr + 1) + k,
+          b = a + nr + 1;
+        idx.push(a, b, a + 1, a + 1, b, b + 1);
+      }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    worldUV(g);
+    const mat = this.mats.rock.clone();
+    mat.color.set(0xd9c2a2);
+    mat.side = THREE.DoubleSide;
+    const mesh = new THREE.Mesh(g, mat);
+    mesh.castShadow = mesh.receiveShadow = true;
+    mesh.name = 'ridge_band';
+    this.group.add(mesh);
   }
 
   /** A village fence as built here: palm-trunk posts, two lashed rails and a woven reed screen you can see through. */
@@ -224,7 +310,11 @@ export class ReedbankLook {
     const base = cy - hy;
     const n = Math.max(2, Math.round(len / 2.4) + 1);
     const post = new THREE.CylinderGeometry(0.06, 0.075, h + 0.2, 7);
-    const posts = new THREE.InstancedMesh(post, this.mats.wood, n);
+    if (!this.fenceWood) {
+      this.fenceWood = this.mats.wood.clone();
+      this.fenceWood.color.set(0xc9b08c); // sun-greyed palm trunk
+    }
+    const posts = new THREE.InstancedMesh(post, this.fenceWood, n);
     const at = (t: number) => (alongX ? new THREE.Vector3(cx - hx + t * len, 0, cz) : new THREE.Vector3(cx, 0, cz - hz + t * len));
     const rnd = (i: number) => Math.sin(i * 12.9898 + cx * 3.1 + cz * 7.7) * 0.5 + 0.5;
     for (let i = 0; i < n; i++) {
@@ -239,7 +329,7 @@ export class ReedbankLook {
       rail.rotateZ(Math.PI / 2);
       if (!alongX) rail.rotateY(Math.PI / 2);
       rail.translate(cx, base + y, cz);
-      const m = new THREE.Mesh(rail, this.mats.wood);
+      const m = new THREE.Mesh(rail, this.fenceWood);
       m.castShadow = true;
       this.group.add(m);
     }
@@ -249,7 +339,7 @@ export class ReedbankLook {
       t.colorSpace = THREE.SRGBColorSpace;
       t.wrapS = THREE.RepeatWrapping;
       t.anisotropy = 4;
-      this.reedScreen = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.95, color: 0xa8946c, envMapIntensity: 0.5 });
+      this.reedScreen = new THREE.MeshStandardMaterial({ map: t, alphaTest: 0.3, alphaToCoverage: true, side: THREE.DoubleSide, roughness: 0.95, color: 0xc4ad82, envMapIntensity: 0.5 });
     }
     const mat = this.reedScreen.clone();
     mat.map = this.reedScreen.map!.clone();
@@ -265,6 +355,7 @@ export class ReedbankLook {
     this.group.add(screen);
   }
   private reedScreen?: THREE.MeshStandardMaterial;
+  private fenceWood?: THREE.MeshStandardMaterial;
 
   // ── terrain: one continuous surface with a real river bank (visual) ───────
   static height(x: number, z: number): number {
@@ -315,25 +406,9 @@ export class ReedbankLook {
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.computeVertexNormals();
     worldUV(g);
-    // steep or high ridge faces get the rocky ground; everything else the dry mud (two material groups)
-    const idx = g.index!;
-    const nrm = g.attributes.normal;
-    const soft: number[] = [],
-      rocky: number[] = [];
-    for (let i = 0; i < idx.count; i += 3) {
-      const a = idx.getX(i),
-        b2 = idx.getX(i + 1),
-        c = idx.getX(i + 2);
-      const ny = (nrm.getY(a) + nrm.getY(b2) + nrm.getY(c)) / 3;
-      const hy = (p.getY(a) + p.getY(b2) + p.getY(c)) / 3;
-      const xx = (p.getX(a) + p.getX(b2) + p.getX(c)) / 3;
-      (xx > 104 && (ny < 0.93 || hy > 4.5) ? rocky : soft).push(a, b2, c);
-    }
-    g.setIndex([...soft, ...rocky]);
-    g.clearGroups();
-    g.addGroup(0, soft.length, 0);
-    g.addGroup(soft.length, rocky.length, 1);
-    const m = new THREE.Mesh(g, [this.mats.ground, this.mats.rockyGround]);
+    // one terrain material, blended per pixel: dirt, sand on the open flats, rocky slopes, bare rock (terrainShader.ts)
+    const terrainMat = makeTerrainMaterial({ dirt: loader.load(grA), sand: loader.load(sandA), rocky: loader.load(rgA), rock: loader.load(rockA), normal: loader.load(grN) });
+    const m = new THREE.Mesh(g, terrainMat);
     m.receiveShadow = true;
     this.group.add(m);
     this.buildWild();
@@ -341,6 +416,24 @@ export class ReedbankLook {
 
   /** Beyond the gate: ridge path and farm road tracks, wells. */
   private buildWild() {
+    const dressing = new WildDressing({
+      height: (x, z) => ReedbankLook.height(x, z),
+      roads: WILD_ROADS,
+      avoid: [
+        { x: WELL.x, z: WELL.z, r: 5 },
+        { x: 510, z: 54, r: 5 },
+        { x: 286, z: 54, r: 6 }, // the toll
+      ],
+      boxes: [
+        { x0: 455, x1: 566, z0: 20, z1: 102 }, // Thamila
+        { x0: ROCK_BAND_X - 6, x1: ROCK_BAND_X + 6, z0: 10, z1: 106 }, // the rock band and its foot
+      ],
+      rockMat: this.mats.rock,
+      leafUrl,
+      grassUrl,
+      loader,
+    });
+    this.group.add(dressing.group);
     // wells: a plastered ring, a timber frame and a hanging bucket
     for (const [wx, wz] of [[WELL.x, WELL.z], [510, 54]]) {
       const y = ReedbankLook.height(wx, wz);
@@ -407,9 +500,9 @@ export class ReedbankLook {
     ribbon(VILLAGE.routes.market_lane, 4.2);
     ribbon(VILLAGE.routes.bank_path, 2.6);
     // the road east: gate → fork; ridge path; farm road
-    ribbon([[86, 53], [100, 53], [118, 54], [140, 56]], 3.4);
-    ribbon([[140, 56], [190, 55], [240, 54], [292, 54], [340, 55], [400, 54], [460, 52], [478, 52]], 2.0);
-    ribbon([[140, 56], [150, 78], [170, 104], [210, 112], [260, 113], [320, 112], [380, 110], [430, 100], [466, 80], [490, 60]], 3.0);
+    ribbon(WILD_ROADS[0], 3.4);
+    ribbon(WILD_ROADS[1], 2.0);
+    ribbon(WILD_ROADS[2], 3.0);
   }
 
   /**

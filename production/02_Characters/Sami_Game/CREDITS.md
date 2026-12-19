@@ -1,7 +1,7 @@
 # Sami game export: sources and credits
 
-**Model:** `Sami_Traveller_Wrap/Sami.blend`, accepted 2026-12-10. Body base: MakeHuman community assets (CC0).
-**Game export:** `tools/build_game_sami.py`, which decimates, bakes 3 atlases and adds sockets. The design is unchanged.
+**Model (2026-12-19 redesign, at the owner's request):** a new MakeHuman face and body (MPFB2, CC0: base mesh, macro and face targets, default skeleton weights, low-poly eyes) fitted onto Sami's existing skeleton by `tools/build_sami_v2.py`. The skin, brows, beard and hair are painted by that script. The outfit is re-coloured (cream tunic, sand trousers, faded-indigo wrap and neckline, madder-rust mantle) and the wrap is refitted to the new head.
+**Input:** `source_v1/Sami_game_v1.glb`, the earlier game export of `Sami_Traveller_Wrap/Sami.blend` (accepted 2026-12-10, exported by `tools/build_game_sami.py`).
 
 **Animation:** retargeted with `tools/retarget_extract.py` and `tools/make_clips.py` from the CMU Graphics Lab Motion Capture Database, BVH conversion by Bruce Hahne (cgspeed, 2010 release), via github.com/una-dinosauria/cmu-mocap.
 

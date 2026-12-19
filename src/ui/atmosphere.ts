@@ -61,6 +61,7 @@ const GradeShader = {
       // warm the mids and lift the shadows slightly toward dust brown
       vec3 dustTone = vec3(1.06, 0.98, 0.86);
       c *= mix(vec3(1.0), dustTone, 0.55 * (1.0 - uNight));
+      c *= mix(vec3(1.0), vec3(1.1, 0.94, 0.74), uDust * 0.65); // dust: everything goes brown
       c += vec3(0.010, 0.007, 0.003) * (1.0 - uNight);
       // contrast around a mid grey in log space
       vec3 lc = log2(max(c, vec3(1e-5)));
@@ -178,14 +179,14 @@ export class Atmosphere {
     this.t += dt;
     const u = this.sky.material.uniforms;
     u.sunPosition.value.copy(sunDir);
-    u.turbidity.value = 6.5 + dust * 12;
+    u.turbidity.value = 6.5 + dust * 6;
     u.rayleigh.value = THREE.MathUtils.lerp(1.35, 0.6, dust);
     this.sky.position.copy(this.camera.position);
     // horizon colour for the haze: warm dust by day, amber at dusk, blue-black at night
     const el = Math.max(0, sunDir.y);
     const dusk = THREE.MathUtils.clamp(1 - el * 4, 0, 1) * (daylight > 0.02 ? 1 : 0);
     this.horizon.setRGB(0.74, 0.69, 0.6).lerp(new THREE.Color(0.85, 0.55, 0.32), dusk * 0.7);
-    this.horizon.lerp(new THREE.Color(0.6, 0.48, 0.34), dust);
+    this.horizon.lerp(new THREE.Color(0.55, 0.4, 0.26), dust * 0.9); // a dust storm is ochre-brown, not white
     this.horizon.multiplyScalar(Math.max(0.035, daylight));
     if (daylight < 0.1) this.horizon.lerp(new THREE.Color(0.02, 0.03, 0.06), 1 - daylight * 10);
     const f = this.scene.fog as THREE.Fog | null;
